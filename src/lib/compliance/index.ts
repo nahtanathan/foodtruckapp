@@ -188,3 +188,42 @@ export function getStatusTone(status: RequirementStatus | DocumentStatus) {
   }
   return colors.info;
 }
+
+// What stops a truck from operating comes first: health permit, then fire, then city permission, and so on.
+const CATEGORY_RANK: Record<string, number> = {
+  'Health Inspection': 0,
+  'County Requirement': 0,
+  'Fire Inspection': 1,
+  'City License': 2,
+  Commissary: 3,
+  Insurance: 4,
+  Vehicle: 5,
+  Equipment: 6,
+  Event: 7,
+  Startup: 8,
+  'Tax/Revenue': 8,
+  Renewal: 9,
+};
+
+export function requirementPriority(requirement: Requirement) {
+  return CATEGORY_RANK[requirement.category] ?? 10;
+}
+
+export function sortByPriority<T extends Requirement>(requirements: T[]) {
+  return [...requirements].sort((left, right) => requirementPriority(left) - requirementPriority(right));
+}
+
+export function isDone(requirement: Requirement) {
+  const status = getRequirementStatus(requirement);
+  return status === 'Valid' || status === 'Complete' || status === 'Not Applicable';
+}
+
+/** Marked as "have it" but with no expiration date, so we can't remind anyone before it runs out. */
+export function needsExpirationDate(requirement: Requirement) {
+  return (
+    (requirement.status === 'Complete' || requirement.status === 'Valid') &&
+    !!requirement.requiredDocumentType &&
+    !!requirement.renewalIntervalDays &&
+    !requirement.expirationDate
+  );
+}

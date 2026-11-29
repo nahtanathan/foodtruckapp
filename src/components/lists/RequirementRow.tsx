@@ -17,7 +17,16 @@ export function RequirementRow({ onPress, requirement, truckLabel }: Requirement
       <View style={styles.copy}>
         <Text style={styles.title}>{requirement.title}</Text>
         <Text style={styles.meta}>
-          {requirement.category} • {truckLabel ?? requirement.appliesTo} • {formatDate(requirement.dueDate ?? requirement.expirationDate)}
+          {[
+            truckLabel ?? (requirement.appliesTo === 'business' ? 'Whole business' : undefined),
+            requirement.expirationDate
+              ? `Expires ${formatDate(requirement.expirationDate)}`
+              : requirement.dueDate
+                ? `Due ${formatDate(requirement.dueDate)}`
+                : undefined,
+          ]
+            .filter(Boolean)
+            .join(' • ') || requirement.category}
         </Text>
       </View>
       <View style={styles.trailing}>

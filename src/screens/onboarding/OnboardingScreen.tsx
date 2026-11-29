@@ -40,11 +40,6 @@ export function OnboardingScreen() {
     setJurisdictionIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
 
   const submit = async () => {
-    if (isDemo) {
-      completeOnboarding();
-      navigation.replace('MainTabs');
-      return;
-    }
     if (!businessName.trim() || !truckName.trim()) {
       setError('Add your business name and your first truck.');
       return;
@@ -81,10 +76,21 @@ export function OnboardingScreen() {
 
       {isDemo ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Demo mode</Text>
-          <Text style={styles.cardCaption}>No database is connected, so this preview uses sample data.</Text>
+          <Text style={styles.cardTitle}>Preview mode</Text>
+          <Text style={styles.cardCaption}>Nothing is saved in this preview. Set up a business below, or look around with sample data.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              completeOnboarding();
+              navigation.replace('MainTabs');
+            }}
+            style={styles.secondaryButton}
+          >
+            <Text style={styles.secondaryButtonText}>Continue to Dashboard with sample data</Text>
+          </Pressable>
         </View>
-      ) : (
+      ) : null}
+      {(
         <>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Your business</Text>
@@ -139,7 +145,7 @@ export function OnboardingScreen() {
         {busy ? (
           <ActivityIndicator color={colors.textPrimary} />
         ) : (
-          <Text style={styles.primaryButtonText}>{isDemo ? 'Continue to Dashboard' : 'Build my checklist'}</Text>
+          <Text style={styles.primaryButtonText}>Build my checklist</Text>
         )}
       </Pressable>
     </Screen>
@@ -203,5 +209,7 @@ const styles = StyleSheet.create({
   toggleLabel: { color: colors.textPrimary, fontSize: 14, fontWeight: '600', flex: 1 },
   error: { color: colors.danger, fontSize: 13 },
   primaryButton: { backgroundColor: colors.primary, borderRadius: 20, paddingVertical: 18, alignItems: 'center' },
+  secondaryButton: { borderRadius: 16, borderWidth: 1, borderColor: colors.info, paddingVertical: 12, alignItems: 'center' },
+  secondaryButtonText: { color: colors.info, fontSize: 14, fontWeight: '700' },
   primaryButtonText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
 });

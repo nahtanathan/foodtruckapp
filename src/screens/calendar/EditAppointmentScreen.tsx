@@ -60,7 +60,6 @@ export function EditAppointmentScreen() {
 
   const save = () => {
     const start = parseDateTime(date, time);
-    if (!title.trim()) return setError('Give the appointment a name.');
     if (!start) return setError('Pick a date and time.');
     const record: Appointment = {
       id: existing?.id ?? newId('appt'),
@@ -68,7 +67,7 @@ export function EditAppointmentScreen() {
       truckId,
       eventId: existing?.eventId,
       requirementId: requirement?.id,
-      title: title.trim(),
+      title: title.trim() || type,
       type,
       agency: agency.trim(),
       contactId: existing?.contactId,
@@ -99,7 +98,7 @@ export function EditAppointmentScreen() {
         />
       }
     >
-      <Field label="What is it?" onChangeText={setTitle} value={title} />
+      <Field label="What is it? (optional)" onChangeText={setTitle} value={title} />
       <Group label="Type">
         {types.map((item) => (
           <FilterChip key={item} active={type === item} label={item} onPress={() => setType(item)} />
@@ -118,7 +117,7 @@ export function EditAppointmentScreen() {
       <Field label="Agency" onChangeText={setAgency} value={agency} />
       <Field label="Location" onChangeText={setLocation} value={location} />
       <Group label="Status">
-        {statuses.map((item) => (
+        {(existing ? statuses : statuses.slice(0, 2)).map((item) => (
           <FilterChip key={item} active={status === item} label={item} onPress={() => setStatus(item)} />
         ))}
       </Group>

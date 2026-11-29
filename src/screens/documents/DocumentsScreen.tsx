@@ -8,7 +8,7 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { TruckSwitcher } from '../../components/ui/TruckSwitcher';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { getDocumentStatus } from '../../lib/compliance';
+import { getDocumentStatus, isDone, needsExpirationDate, sortByPriority } from '../../lib/compliance';
 
 const filters = ['All', 'Valid', 'Expiring Soon', 'Missing', 'Expired', 'Photos', 'PDFs'] as const;
 
@@ -42,25 +42,13 @@ export function DocumentsScreen() {
     [activeFilter, query, scopedDocuments],
   );
 
-  const missingDocPlaceholders = scopedRequirements
-    .filter((requirement) => requirement.requiredDocumentType)
-    .filter(
-      (requirement) =>
-        !scopedDocuments.some(
-          (document) =>
-            document.requirementId === requirement.id ||
-            (document.documentType === requirement.requiredDocumentType && document.isCurrent),
-        ),
-    )
-    .slice(0, 5);
-
-  const recentlyUploaded = [...scopedDocuments].filter((document) => document.isCurrent).sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, 3);
-  const renewalDocs = scopedDocuments.filter((document) => {
-    if (!document.isCurrent) return false;
-    const status = getDocumentStatus(document);
-    return status === 'Expiring Soon' || status === 'Expired';
-  });
-
+  // Paperwork still to get: not done yet, or marked done without a copy on file.
+  const missingDocPlaceholders = sortByPriority(
+    scopedRequirements
+      .filter((requirement) => requirement.requiredDocumentType && requirement.status !== 'Not Applicable')
+      .filter((requirement) => !isDone(requirement) || needsExpirationDate(requirement))
+      .filter((requirement) => !scopedDocuments.some((document) => document.isCurrent && document.requirementId === requirement.id)),
+  );
   return (
     <Screen>
       <View style={styles.hero}>
@@ -89,10 +77,21 @@ export function DocumentsScreen() {
       </View>
 
       <Pressable onPress={() => navigation.navigate('UploadDocument')} style={styles.primaryButton}>
-        <Text style={styles.primaryButtonText}>Add Document</Text>
+        <Text style={styles.primaryButtonText}>Scan or upload a document</Text>
       </Pressable>
 
-      <SectionHeader title="Document Library" caption={`${filteredDocuments.length} documents in the current view`} />
+      {filteredDocuments.length ? (
+        <SectionHeader title="Your documents" caption={`${filteredDocuments.length} on file`} />
+      ) : (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>{query || activeFilter !== 'All' ? 'Nothing matches' : 'No documents yet'}</Text>
+          <Text style={styles.emptyBody}>
+            {query || activeFilter !== 'All'
+              ? 'Try a different search or filter.'
+              : 'Scan your permits and certificates. We read the dates and remind you before they expire.'}
+          </Text>
+        </View>
+      )}
       {filteredDocuments.map((document) => (
         <DocumentRow
           key={document.id}
@@ -108,7 +107,9 @@ export function DocumentsScreen() {
         />
       ))}
 
-      <SectionHeader title="Missing Required Documents" caption="Placeholders surfaced from active requirements." />
+      {missingDocPlaceholders.length ? (
+        <SectionHeader title={`Still needed (${missingDocPlaceholders.length})`} caption="Tap one to scan or upload it." />
+      ) : null}
       {missingDocPlaceholders.map((requirement) => (
         <Pressable
           key={requirement.id}
@@ -116,34 +117,20 @@ export function DocumentsScreen() {
           style={styles.placeholderCard}
         >
           <Text style={styles.placeholderTitle}>{requirement.title}</Text>
-          <Text style={styles.placeholderBody}>Needed: {requirement.requiredDocumentType} • Tap to upload</Text>
+          <Text style={styles.placeholderBody}>
+            {isDone(requirement) ? 'You have it. Add a copy so we can track the date' : `Needed: ${requirement.requiredDocumentType}`}
+          </Text>
         </Pressable>
       ))}
 
-      <SectionHeader title="Recently Uploaded" caption="Latest file activity and proof photos." />
-      {recentlyUploaded.map((document) => (
-        <DocumentRow
-          key={document.id}
-          document={document}
-          onPress={() => navigation.navigate('DocumentDetail', { documentId: document.id })}
-          ownerLabel={document.truckId ? data.trucks.find((truck) => truck.id === document.truckId)?.name ?? 'Truck' : 'Business-wide'}
-        />
-      ))}
-
-      <SectionHeader title="Needed for Renewal" caption="Current or upcoming document pressure." />
-      {renewalDocs.map((document) => (
-        <DocumentRow
-          key={document.id}
-          document={document}
-          onPress={() => navigation.navigate('DocumentDetail', { documentId: document.id })}
-          ownerLabel={document.truckId ? data.trucks.find((truck) => truck.id === document.truckId)?.name ?? 'Truck' : 'Business-wide'}
-        />
-      ))}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  emptyCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 20, padding: 18, gap: 6 },
+  emptyTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  emptyBody: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   hero: {
     gap: 10,
   },

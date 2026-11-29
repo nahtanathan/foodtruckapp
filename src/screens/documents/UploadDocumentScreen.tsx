@@ -11,6 +11,7 @@ import { useAppState } from '../../core/AppProvider';
 import { PickedFile, pickFile, takePhoto, uploadFile } from '../../lib/documents/storage';
 import { canReadDocuments, canScanWithCamera, readDocumentText, readScannedPages, scanWithCamera } from '../../lib/scan';
 import { parseScan } from '../../lib/scan/parse';
+import { isDone, needsExpirationDate, sortByPriority } from '../../lib/compliance';
 import { newId } from '../../lib/workspace/createWorkspace';
 import { DocumentType } from '../../types/models';
 
@@ -72,6 +73,7 @@ export function UploadDocumentScreen() {
   }, [data.requirements, documentType, requirement, replacing, truckId]);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [busy, setBusy] = useState(false);
+  const [savedTitle, setSavedTitle] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const applyScan = (rows: string[] | null) => {
@@ -163,10 +165,6 @@ export function UploadDocumentScreen() {
   };
 
   const save = async () => {
-    if (isDemo || !userId) {
-      setError('Sign in to upload documents.');
-      return;
-    }
     if (!file) {
       setError(Platform.OS === 'web' ? 'Choose a PDF or photo first.' : 'Take a photo or choose a file first.');
       return;
@@ -189,7 +187,8 @@ export function UploadDocumentScreen() {
     setError(null);
     try {
       const id = newId('doc');
-      const path = await uploadFile(userId, id, file);
+      // The preview has no cloud storage, so it keeps a local link to the file instead.
+      const path = isDemo || !userId ? '' : await uploadFile(userId, id, file);
       addDocument({
         id,
         businessId: data.business.id,
@@ -198,7 +197,7 @@ export function UploadDocumentScreen() {
         eventId: replacing?.eventId,
         title: title.trim(),
         documentType,
-        fileUrl: '',
+        fileUrl: path ? '' : file.uri,
         filePath: path,
         mimeType: file.mimeType,
         status: 'Valid',
@@ -206,17 +205,51 @@ export function UploadDocumentScreen() {
         expirationDate: expiration,
         version: 1,
         isCurrent: true,
-        uploadedBy: userId,
+        uploadedBy: userId ?? 'preview_user',
         notes: notes.trim(),
         createdAt: new Date().toISOString(),
       });
-      navigation.goBack();
+      setSavedTitle(title.trim());
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'Upload failed. Try again.');
     } finally {
       setBusy(false);
     }
   };
+
+  if (savedTitle) {
+    const next = sortByPriority(
+      data.requirements.filter(
+        (item) =>
+          item.requiredDocumentType &&
+          item.status !== 'Not Applicable' &&
+          (!isDone(item) || needsExpirationDate(item)) &&
+          !data.documents.some((document) => document.isCurrent && document.requirementId === item.id),
+      ),
+    )[0];
+    return (
+      <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Saved" title="Upload Document" />}>
+        <View style={[styles.scanCard, { borderColor: colors.success, flexDirection: 'column', alignItems: 'flex-start' }]}>
+          <Text style={[styles.pickTitle, { textAlign: 'left' }]}>Saved {savedTitle}</Text>
+          <Text style={styles.scanText}>
+            {next ? `Next most important: ${next.title}. Scan it now while you have your paperwork out?` : "That's everything on your list. Nice work."}
+          </Text>
+        </View>
+        {next ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.replace('UploadDocument', { requirementId: next.id })}
+            style={styles.saveButton}
+          >
+            <Text style={styles.saveText}>Scan next: {next.title}</Text>
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.pickButton}>
+          <Text style={styles.pickTitle}>Done for now</Text>
+        </Pressable>
+      </Screen>
+    );
+  }
 
   return (
     <Screen

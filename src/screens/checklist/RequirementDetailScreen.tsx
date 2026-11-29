@@ -45,9 +45,9 @@ export function RequirementDetailScreen() {
       <View style={styles.actions}>
         <Pressable
           onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
-          style={[styles.actionButton, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+          style={[styles.actionButton, styles.primaryAction]}
         >
-          <Text style={styles.actionText}>Upload Proof</Text>
+          <Text style={styles.actionText}>{requirement.requiredDocumentType ? 'Scan or upload proof' : 'Upload proof'}</Text>
         </Pressable>
         <Pressable
           onPress={() =>
@@ -65,24 +65,21 @@ export function RequirementDetailScreen() {
           }
           style={styles.actionButton}
         >
-          <Text style={styles.actionText}>Mark Complete</Text>
-        </Pressable>
-        <Pressable
-          onPress={() =>
-            updateRequirement(requirement.id, { status: 'Not Applicable' })
-          }
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>Mark Not Applicable</Text>
+          <Text style={styles.actionText}>I have this</Text>
         </Pressable>
         <Pressable
           onPress={() => navigation.navigate('EditAppointment', { requirementId: requirement.id })}
           style={styles.actionButton}
         >
-          <Text style={styles.actionText}>Schedule Appointment</Text>
+          <Text style={styles.actionText}>Schedule inspection</Text>
         </Pressable>
-        <Pressable onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })} style={styles.actionButton}>
-          <Text style={styles.actionText}>Mark In Progress</Text>
+      </View>
+      <View style={styles.linkRow}>
+        <Pressable accessibilityRole="button" onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })}>
+          <Text style={styles.linkText}>I'm working on it</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => updateRequirement(requirement.id, { status: 'Not Applicable' })}>
+          <Text style={styles.linkText}>Doesn't apply to me</Text>
         </Pressable>
       </View>
 
@@ -115,13 +112,11 @@ export function RequirementDetailScreen() {
 
       <DetailCard
         rows={[
-          ['Why it matters', requirement.description],
-          ['Applies to', requirement.appliesTo],
+          ['Applies to', truck?.name ?? (requirement.appliesTo === 'business' ? 'Whole business' : 'Each truck')],
           ['Jurisdiction', data.jurisdictions.find((item) => item.id === requirement.jurisdictionId)?.name ?? 'Multi-jurisdiction / direct agency'],
           ['Source agency', requirement.sourceAgency],
           ['Contact info', requirement.sourceContact ?? 'Not listed'],
           ['Last verified', formatDate(requirement.lastVerifiedAt)],
-          ['Renewal / due', formatDate(requirement.expirationDate ?? requirement.dueDate)],
           ['Required document', requirement.requiredDocumentType ?? 'No document linked'],
           ['Notes', requirement.notes],
         ]}
@@ -256,10 +251,15 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
+  primaryAction: { minWidth: '100%', backgroundColor: colors.primary, borderColor: colors.primary },
+  linkRow: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
+  linkText: { color: colors.info, fontSize: 14, fontWeight: '600', paddingVertical: 6 },
   actionButton: {
     flex: 1,
     minWidth: '47%',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: 18,
     paddingVertical: 14,
     alignItems: 'center',

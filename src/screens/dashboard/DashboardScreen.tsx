@@ -9,7 +9,15 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { TruckSwitcher } from '../../components/ui/TruckSwitcher';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { calculateComplianceScore, getHighestRiskTruck, getMissingItems, getOverdueItems, getUpcomingItems } from '../../lib/compliance';
+import {
+  calculateComplianceScore,
+  getHighestRiskTruck,
+  getMissingItems,
+  getOverdueItems,
+  getUpcomingItems,
+  needsExpirationDate,
+  sortByPriority,
+} from '../../lib/compliance';
 import { formatDate } from '../../lib/dates';
 
 export function DashboardScreen() {
@@ -28,21 +36,27 @@ export function DashboardScreen() {
 
   const breakdown = calculateComplianceScore(scopedRequirements, scopedDocuments, scopedInspectionResults);
   const expiringSoon = getUpcomingItems(scopedRequirements.filter((item) => item.expirationDate), 30).slice(0, 3);
-  const missingItems = getMissingItems(scopedRequirements).slice(0, 3);
   const overdueItems = getOverdueItems(scopedRequirements).slice(0, 3);
   const upcomingAppointments = getUpcomingItems(scopedAppointments, 14).slice(0, 3);
   const highestRisk = getHighestRiskTruck(data.trucks, data.requirements, data.documents, data.inspectionResults);
 
-  // Most urgent first: expired/overdue, then expiring soon, then missing paperwork.
-  const nextAction = [...overdueItems, ...expiringSoon, ...getMissingItems(scopedRequirements)][0];
+  // Most urgent first: expired/overdue, then expiring soon, then missing paperwork (what stops you operating first),
+  // then things marked done that still need a date so we can remind you.
+  const missingByPriority = sortByPriority(getMissingItems(scopedRequirements));
+  const undated = sortByPriority(scopedRequirements.filter(needsExpirationDate));
+  const nextAction = [...overdueItems, ...expiringSoon, ...missingByPriority, ...undated][0];
+  const upNext = missingByPriority.filter((item) => item !== nextAction).slice(0, 3);
+  const nextIsUndated = !!nextAction && undated.includes(nextAction);
   const nextActionReason = nextAction
     ? overdueItems.includes(nextAction)
       ? 'This has expired. Renew it and upload the new copy.'
       : expiringSoon.includes(nextAction)
         ? `Due ${formatDate(nextAction.dueDate ?? nextAction.expirationDate)}. Get it handled now.`
-        : nextAction.requiredDocumentType
-          ? `Upload your ${nextAction.requiredDocumentType.toLowerCase()} if you have it, or tap to see how to get it.`
-          : "Tap I have this if it's already done, or Details to see who to contact."
+        : nextIsUndated
+          ? "You have this, but we don't know when it expires. Scan it and we'll remind you before it runs out."
+          : nextAction.requiredDocumentType
+            ? `Have it? Scan it and we'll fill in the dates. Don't have it yet? Tap Details to see who to call.`
+            : "Tap I have this if it's already done, or Details to see who to contact."
     : '';
   const remaining = getMissingItems(scopedRequirements).length + overdueItems.length;
 
@@ -74,7 +88,7 @@ export function DashboardScreen() {
                 onPress={() => navigation.navigate('UploadDocument', { requirementId: nextAction.id })}
                 style={styles.ctaPrimary}
               >
-                <Text style={styles.ctaPrimaryText}>Upload proof</Text>
+                <Text style={styles.ctaPrimaryText}>{nextIsUndated ? 'Scan it' : 'Upload proof'}</Text>
               </Pressable>
             ) : (
               <Pressable
@@ -121,12 +135,17 @@ export function DashboardScreen() {
         </Pressable>
       ) : null}
 
-      <SectionHeader title="Expiring Soon" caption="Renewals and certificates closing in." />
-      {expiringSoon.length ? null : (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>Nothing expires in the next 30 days.</Text>
-        </View>
-      )}
+      {overdueItems.length ? <SectionHeader title="Expired" caption="Renew these first." /> : null}
+      {overdueItems.map((requirement) => (
+        <RequirementRow
+          key={requirement.id}
+          onPress={() => navigation.navigate('RequirementDetail', { requirementId: requirement.id })}
+          requirement={requirement}
+          truckLabel={data.trucks.find((truck) => truck.id === requirement.truckId)?.name}
+        />
+      ))}
+
+      {expiringSoon.length ? <SectionHeader title="Expiring in the next 30 days" /> : null}
       {expiringSoon.map((requirement) => (
         <RequirementRow
           key={requirement.id}
@@ -136,13 +155,15 @@ export function DashboardScreen() {
         />
       ))}
 
-      <SectionHeader
-        title="Missing Requirements"
-        caption="Items blocking approval or event readiness."
-        actionLabel="See all"
-        onPressAction={() => navigation.navigate('Checklist')}
-      />
-      {missingItems.map((requirement) => (
+      {upNext.length ? (
+        <SectionHeader
+          title="After that"
+          caption="Your list, most important first."
+          actionLabel="See all"
+          onPressAction={() => navigation.navigate('Checklist')}
+        />
+      ) : null}
+      {upNext.map((requirement) => (
         <RequirementRow
           key={requirement.id}
           onPress={() => navigation.navigate('RequirementDetail', { requirementId: requirement.id })}
@@ -151,23 +172,9 @@ export function DashboardScreen() {
         />
       ))}
 
-      <SectionHeader title="Overdue" caption="Past-due tasks and deadlines." />
-      {overdueItems.length ? (
-        overdueItems.map((requirement) => (
-          <RequirementRow
-            key={requirement.id}
-            onPress={() => navigation.navigate('RequirementDetail', { requirementId: requirement.id })}
-            requirement={requirement}
-            truckLabel={data.trucks.find((truck) => truck.id === requirement.truckId)?.name}
-          />
-        ))
-      ) : (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>No overdue items in this view right now.</Text>
-        </View>
-      )}
-
-      <SectionHeader title="Upcoming Appointments" caption="Inspections, reviews, and confirmed visits." actionLabel="Open calendar" onPressAction={() => navigation.navigate('Calendar')} />
+      {upcomingAppointments.length ? (
+        <SectionHeader title="Coming up" caption="Inspections and visits in the next 2 weeks." actionLabel="Open calendar" onPressAction={() => navigation.navigate('Calendar')} />
+      ) : null}
       {upcomingAppointments.map((appointment) => (
         <AppointmentRow
           key={appointment.id}
@@ -176,17 +183,6 @@ export function DashboardScreen() {
           truckLabel={data.trucks.find((truck) => truck.id === appointment.truckId)?.name}
         />
       ))}
-
-      <Pressable
-        onPress={() => navigation.navigate('Packet')}
-        style={styles.card}
-      >
-        <Text style={styles.cardEyebrow}>Packet Generator</Text>
-        <Text style={styles.cardTitle}>Inspection Readiness Packet</Text>
-        <Text style={styles.cardBody}>
-          Every permit, certificate and tag on file in one printable list, ready to show an inspector.
-        </Text>
-      </Pressable>
     </Screen>
   );
 }

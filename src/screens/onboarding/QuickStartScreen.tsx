@@ -1,0 +1,82 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Screen } from '../../components/ui/Screen';
+import { colors } from '../../constants/colors';
+import { useAppState } from '../../core/AppProvider';
+import { sortByPriority } from '../../lib/compliance';
+
+/** Right after setup: tick off everything you already have in one go instead of one item at a time. */
+export function QuickStartScreen() {
+  const navigation = useNavigation<any>();
+  const { data, markHave, clearJustOnboarded } = useAppState();
+  const items = useMemo(() => sortByPriority(data.requirements.filter((item) => item.status !== 'Not Applicable')), [data.requirements]);
+  const [have, setHave] = useState<string[]>([]);
+
+  const finish = (ids: string[]) => {
+    markHave(ids);
+    navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
+    clearJustOnboarded();
+  };
+  const truckName = (id?: string) => data.trucks.find((truck) => truck.id === id)?.name;
+
+  return (
+    <Screen padded>
+      <View style={{ gap: 8 }}>
+        <Text style={styles.title}>What do you already have?</Text>
+        <Text style={styles.subtitle}>
+          Tap everything that's already done. We'll walk you through the rest, most important first.
+        </Text>
+      </View>
+
+      {items.map((item) => {
+        const on = have.includes(item.id);
+        const truck = truckName(item.truckId);
+        return (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            key={item.id}
+            onPress={() => setHave((current) => (on ? current.filter((id) => id !== item.id) : [...current, item.id]))}
+            style={[styles.row, on && styles.rowOn]}
+          >
+            <Ionicons color={on ? colors.success : colors.textMuted} name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.rowTitle}>{item.title}</Text>
+              {truck ? <Text style={styles.rowMeta}>{truck}</Text> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+
+      <Pressable accessibilityRole="button" onPress={() => finish(have)} style={styles.primary}>
+        <Text style={styles.primaryText}>
+          {have.length ? `Done, I have ${have.length} of ${items.length}` : "I'm starting from scratch"}
+        </Text>
+      </Pressable>
+      <Text style={styles.hint}>You can scan your documents next so we can remind you before anything expires.</Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { color: colors.textPrimary, fontSize: 28, fontWeight: '800' },
+  subtitle: { color: colors.textSecondary, fontSize: 15, lineHeight: 22 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  rowOn: { borderColor: `${colors.success}66`, backgroundColor: `${colors.success}12` },
+  rowTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  rowMeta: { color: colors.textSecondary, fontSize: 12 },
+  primary: { backgroundColor: colors.primary, borderRadius: 20, paddingVertical: 18, alignItems: 'center' },
+  primaryText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
+});

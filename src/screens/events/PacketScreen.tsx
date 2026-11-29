@@ -1,3 +1,4 @@
+import { sortByPriority } from '../../lib/compliance';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -20,9 +21,11 @@ export function PacketScreen() {
   const event = data.events.find((item) => item.id === route.params?.eventId);
   const truckIds: string[] = event ? event.assignedTruckIds : route.params?.truckId ? [route.params.truckId] : data.trucks.map((truck) => truck.id);
 
-  const requirements = data.requirements.filter(
-    (requirement) =>
-      requirement.status !== 'Not Applicable' && (!requirement.truckId || truckIds.includes(requirement.truckId)),
+  const requirements = sortByPriority(
+    data.requirements.filter(
+      (requirement) =>
+        requirement.status !== 'Not Applicable' && (!requirement.truckId || truckIds.includes(requirement.truckId)),
+    ),
   );
   const currentDocs = data.documents.filter(
     (document) => document.isCurrent && (!document.truckId || truckIds.includes(document.truckId)),
