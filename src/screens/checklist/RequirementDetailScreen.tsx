@@ -5,6 +5,7 @@ import { DateField, addDaysText, todayText } from '../../components/forms/DateFi
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
+import { FeedbackBox } from '../../components/forms/FeedbackBox';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
@@ -41,6 +42,14 @@ export function RequirementDetailScreen() {
         <StatusBadge status={requirement.status} />
         <Text style={styles.summaryText}>{requirement.description}</Text>
       </View>
+      {!requirement.lastVerifiedAt && requirement.ruleKey ? (
+        <View style={styles.generalNote}>
+          <Text style={styles.generalNoteText}>
+            General guidance: we haven't researched this exact rule for your area yet. Check with {requirement.sourceAgency}, and tell
+            us what they say so we can fix it for everyone.
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.actions}>
         <Pressable
@@ -157,6 +166,15 @@ export function RequirementDetailScreen() {
       </View>
 
       <Disclaimer />
+      <FeedbackBox
+        collapsedLabel="Something wrong or out of date? Suggest a fix"
+        kind="fix"
+        place={data.jurisdictions.find((item) => item.id === requirement.jurisdictionId)?.name}
+        placeholder="What's different? For example: fee is now $350, renews every January, new phone number."
+        requirementTitle={requirement.title}
+        ruleKey={requirement.ruleKey}
+        title="Suggest a fix"
+      />
     </Screen>
   );
 }
@@ -251,6 +269,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
+  generalNote: { borderWidth: 1, borderColor: `${colors.warning}66`, backgroundColor: `${colors.warning}12`, borderRadius: 16, padding: 14 },
+  generalNoteText: { color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
   primaryAction: { minWidth: '100%', backgroundColor: colors.primary, borderColor: colors.primary },
   linkRow: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
   linkText: { color: colors.info, fontSize: 14, fontWeight: '600', paddingVertical: 6 },

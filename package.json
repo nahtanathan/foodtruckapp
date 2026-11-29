@@ -10,7 +10,9 @@
     "build:web": "expo export --platform web",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "test:scan": "tsx scripts/test-scan.ts"
+    "test:scan": "tsx scripts/test-scan.ts",
+    "rules:sql": "tsx scripts/rules-to-sql.ts",
+    "test:rules": "tsx scripts/test-rules.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "~15.0.3",
@@ -23,6 +25,7 @@
     "@tanstack/react-query": "^5.100.9",
     "expo": "~54.0.33",
     "expo-blur": "~15.0.8",
+    "expo-constants": "~18.0.13",
     "expo-device": "~8.0.10",
     "expo-document-picker": "~14.0.8",
     "expo-file-system": "~19.0.22",
