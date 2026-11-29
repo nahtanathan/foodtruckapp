@@ -1,12 +1,30 @@
-import { PropsWithChildren, createContext, useContext, useMemo, useState } from 'react';
+import { Session } from '@supabase/supabase-js';
+import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mockData } from '../data/mockData';
 import { calculateComplianceScore } from '../lib/compliance';
-import { Appointment, Contact, DocumentRecord, EventRecord, InspectionResult, Requirement, Truck } from '../types/models';
+import { supabase } from '../lib/supabase/client';
+import { createTruck, createWorkspace, buildStarterRequirements, OnboardingInput } from '../lib/workspace/createWorkspace';
+import {
+  AppSeed,
+  Appointment,
+  Contact,
+  DocumentRecord,
+  EventRecord,
+  InspectionResult,
+  Requirement,
+  Truck,
+} from '../types/models';
 
 type TruckScope = 'all' | string;
 
+export type AppStatus = 'loading' | 'signedOut' | 'onboarding' | 'ready';
+
 type AppContextValue = {
-  data: typeof mockData;
+  data: AppSeed;
+  isDemo: boolean;
+  status: AppStatus;
+  saveError: string | null;
+  accountEmail: string | null;
   selectedTruckId: TruckScope;
   selectedTruck: Truck | null;
   scopeLabel: string;
@@ -14,6 +32,10 @@ type AppContextValue = {
   setSelectedTruckId: (truckId: TruckScope) => void;
   completeOnboarding: () => void;
   reopenOnboarding: () => void;
+  finishOnboarding: (input: Omit<OnboardingInput, 'userId' | 'email'>) => Promise<void>;
+  saveTruck: (values: Partial<Truck>, truckId?: string) => void;
+  updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
+  signOut: () => Promise<void>;
   scopedRequirements: Requirement[];
   scopedDocuments: DocumentRecord[];
   scopedAppointments: Appointment[];
@@ -26,82 +48,181 @@ type AppContextValue = {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: PropsWithChildren) {
+  const isDemo = !supabase;
+  const [data, setData] = useState<AppSeed>(mockData);
+  const [status, setStatus] = useState<AppStatus>(isDemo ? 'onboarding' : 'loading');
+  const [session, setSession] = useState<Session | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [selectedTruckId, setSelectedTruckId] = useState<TruckScope>('all');
-  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
+  const dataRef = useRef<AppSeed>(mockData);
 
-  const selectedTruck = useMemo(
-    () => mockData.trucks.find((truck) => truck.id === selectedTruckId) ?? null,
-    [selectedTruckId],
+  const loadWorkspace = useCallback(async (nextSession: Session | null) => {
+    if (!supabase) return;
+    setSession(nextSession);
+    if (!nextSession) {
+      dataRef.current = mockData;
+      setData(mockData);
+      setStatus('signedOut');
+      return;
+    }
+    setStatus('loading');
+    const { data: row, error } = await supabase
+      .from('workspaces')
+      .select('data')
+      .eq('owner_id', nextSession.user.id)
+      .maybeSingle();
+    if (error) {
+      setSaveError(error.message);
+      setStatus('onboarding');
+      return;
+    }
+    if (row?.data) {
+      dataRef.current = row.data as AppSeed;
+      setData(row.data as AppSeed);
+      setStatus('ready');
+    } else {
+      setStatus('onboarding');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data: result }) => loadWorkspace(result.session));
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') loadWorkspace(nextSession);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, [loadWorkspace]);
+
+  const persist = useCallback(
+    async (next: AppSeed) => {
+      if (!supabase || !session) return;
+      const { error } = await supabase
+        .from('workspaces')
+        .upsert({ owner_id: session.user.id, data: next }, { onConflict: 'owner_id' });
+      setSaveError(error ? error.message : null);
+    },
+    [session],
   );
 
-  const scopedRequirements = useMemo(() => {
-    if (selectedTruckId === 'all') return mockData.requirements;
-    return mockData.requirements.filter(
-      (requirement) => !requirement.truckId || requirement.truckId === selectedTruckId,
-    );
-  }, [selectedTruckId]);
+  const update = useCallback(
+    (mutate: (current: AppSeed) => AppSeed) => {
+      const next = mutate(dataRef.current);
+      dataRef.current = next;
+      setData(next);
+      void persist(next);
+    },
+    [persist],
+  );
 
-  const scopedDocuments = useMemo(() => {
-    if (selectedTruckId === 'all') return mockData.documents;
-    return mockData.documents.filter((document) => !document.truckId || document.truckId === selectedTruckId);
-  }, [selectedTruckId]);
+  const finishOnboarding = useCallback(
+    async (input: Omit<OnboardingInput, 'userId' | 'email'>) => {
+      if (!supabase || !session) {
+        setStatus('ready');
+        return;
+      }
+      const workspace = createWorkspace({ ...input, userId: session.user.id, email: session.user.email ?? '' });
+      dataRef.current = workspace;
+      setData(workspace);
+      await persist(workspace);
+      setStatus('ready');
+    },
+    [persist, session],
+  );
 
-  const scopedAppointments = useMemo(() => {
-    if (selectedTruckId === 'all') return mockData.appointments;
-    return mockData.appointments.filter(
-      (appointment) => !appointment.truckId || appointment.truckId === selectedTruckId,
-    );
-  }, [selectedTruckId]);
+  const saveTruck = useCallback(
+    (values: Partial<Truck>, truckId?: string) => {
+      update((current) => {
+        if (truckId) {
+          return {
+            ...current,
+            trucks: current.trucks.map((truck) => (truck.id === truckId ? { ...truck, ...values } : truck)),
+          };
+        }
+        const truck = createTruck(current.business.id, values);
+        const jurisdictionIds = current.businessJurisdictionIds;
+        const newRequirements = buildStarterRequirements(current.business.id, [truck.id], jurisdictionIds, current.questionnaire).filter(
+          (requirement) => requirement.truckId,
+        );
+        return {
+          ...current,
+          trucks: [...current.trucks, truck],
+          truckJurisdictionIds: { ...current.truckJurisdictionIds, [truck.id]: jurisdictionIds },
+          requirements: [...current.requirements, ...newRequirements],
+        };
+      });
+    },
+    [update],
+  );
 
-  const scopedEvents = useMemo(() => {
-    if (selectedTruckId === 'all') return mockData.events;
-    return mockData.events.filter((event) => event.assignedTruckIds.includes(selectedTruckId));
-  }, [selectedTruckId]);
+  const updateRequirement = useCallback(
+    (requirementId: string, patch: Partial<Requirement>) => {
+      update((current) => ({
+        ...current,
+        requirements: current.requirements.map((requirement) =>
+          requirement.id === requirementId
+            ? { ...requirement, ...patch, updatedAt: new Date().toISOString() }
+            : requirement,
+        ),
+      }));
+    },
+    [update],
+  );
 
-  const scopedContacts = useMemo(() => {
-    if (selectedTruckId === 'all') return mockData.contacts;
-    return mockData.contacts.filter((contact) => !contact.truckId || contact.truckId === selectedTruckId);
-  }, [selectedTruckId]);
+  const signOut = useCallback(async () => {
+    if (supabase) await supabase.auth.signOut();
+  }, []);
 
-  const scopedInspectionResults = useMemo(() => {
-    if (selectedTruckId === 'all') return mockData.inspectionResults;
-    return mockData.inspectionResults.filter((result) => result.truckId === selectedTruckId);
-  }, [selectedTruckId]);
+  const selectedTruck = useMemo(
+    () => data.trucks.find((truck) => truck.id === selectedTruckId) ?? null,
+    [data, selectedTruckId],
+  );
+
+  const scoped = useMemo(() => {
+    const all = selectedTruckId === 'all';
+    const forTruck = <T extends { truckId?: string }>(items: T[]) =>
+      all ? items : items.filter((item) => !item.truckId || item.truckId === selectedTruckId);
+    return {
+      scopedRequirements: forTruck(data.requirements),
+      scopedDocuments: forTruck(data.documents),
+      scopedAppointments: forTruck(data.appointments),
+      scopedEvents: all ? data.events : data.events.filter((event) => event.assignedTruckIds.includes(selectedTruckId)),
+      scopedContacts: forTruck(data.contacts),
+      scopedInspectionResults: all
+        ? data.inspectionResults
+        : data.inspectionResults.filter((result) => result.truckId === selectedTruckId),
+    };
+  }, [data, selectedTruckId]);
 
   const value = useMemo<AppContextValue>(
     () => ({
-      data: mockData,
+      data,
+      isDemo,
+      status,
+      saveError,
+      accountEmail: session?.user.email ?? null,
       selectedTruckId,
       selectedTruck,
       scopeLabel: selectedTruck ? selectedTruck.name : 'All Trucks',
-      hasCompletedOnboarding,
+      hasCompletedOnboarding: status === 'ready',
       setSelectedTruckId,
-      completeOnboarding: () => setHasCompletedOnboarding(true),
-      reopenOnboarding: () => setHasCompletedOnboarding(false),
-      scopedRequirements,
-      scopedDocuments,
-      scopedAppointments,
-      scopedEvents,
-      scopedContacts,
-      scopedInspectionResults,
+      completeOnboarding: () => setStatus('ready'),
+      reopenOnboarding: () => {
+        if (isDemo) setStatus('onboarding');
+      },
+      finishOnboarding,
+      saveTruck,
+      updateRequirement,
+      signOut,
+      ...scoped,
       getTruckCompliance: (truckId) =>
         calculateComplianceScore(
-          mockData.requirements.filter((requirement) => requirement.truckId === truckId),
-          mockData.documents.filter((document) => document.truckId === truckId),
-          mockData.inspectionResults.filter((result) => result.truckId === truckId),
+          data.requirements.filter((requirement) => requirement.truckId === truckId),
+          data.documents.filter((document) => document.truckId === truckId),
+          data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [
-      hasCompletedOnboarding,
-      scopedAppointments,
-      scopedContacts,
-      scopedDocuments,
-      scopedEvents,
-      scopedInspectionResults,
-      scopedRequirements,
-      selectedTruck,
-      selectedTruckId,
-    ],
+    [data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

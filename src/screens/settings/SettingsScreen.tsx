@@ -9,7 +9,7 @@ import { isSupabaseConfigured } from '../../lib/supabase/client';
 
 export function SettingsScreen() {
   const navigation = useNavigation<any>();
-  const { data, reopenOnboarding } = useAppState();
+  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError } = useAppState();
 
   return (
     <Screen>
@@ -48,21 +48,29 @@ export function SettingsScreen() {
 
       <SectionHeader title="Platform readiness" caption="Future monetization and integrations." />
       <View style={styles.card}>
-        <Text style={styles.meta}>Supabase configured: {isSupabaseConfigured() ? 'Yes' : 'No - placeholder ready'}</Text>
+        <Text style={styles.meta}>Cloud sync: {isSupabaseConfigured() ? 'On' : 'Off (demo mode)'}</Text>
         <Text style={styles.meta}>Billing: placeholder only</Text>
         <Text style={styles.meta}>SMS reminders: reserved for paid plans later</Text>
         <Text style={styles.meta}>Data export: placeholder only</Text>
       </View>
 
-      <Pressable
-        onPress={() => {
-          reopenOnboarding();
-          navigation.navigate('Onboarding');
-        }}
-        style={styles.secondaryButton}
-      >
-        <Text style={styles.secondaryButtonText}>Preview Onboarding Again</Text>
-      </Pressable>
+      {saveError ? <Text style={[styles.meta, { color: colors.danger }]}>Sync problem: {saveError}</Text> : null}
+
+      {isDemo ? (
+        <Pressable
+          onPress={() => {
+            reopenOnboarding();
+            navigation.navigate('Onboarding');
+          }}
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryButtonText}>Preview Onboarding Again</Text>
+        </Pressable>
+      ) : (
+        <Pressable onPress={() => void signOut()} style={styles.secondaryButton}>
+          <Text style={styles.secondaryButtonText}>Sign out{accountEmail ? ` (${accountEmail})` : ''}</Text>
+        </Pressable>
+      )}
 
       <Disclaimer />
     </Screen>

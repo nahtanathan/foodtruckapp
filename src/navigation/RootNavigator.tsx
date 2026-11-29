@@ -3,6 +3,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { AuthScreen } from '../screens/auth/AuthScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { ChecklistScreen } from '../screens/checklist/ChecklistScreen';
 import { RequirementDetailScreen } from '../screens/checklist/RequirementDetailScreen';
@@ -69,12 +71,24 @@ function MainTabs() {
 }
 
 export function RootNavigator() {
-  const { hasCompletedOnboarding } = useAppState();
+  const { hasCompletedOnboarding, status } = useAppState();
 
   const initialRoute = useMemo(() => (hasCompletedOnboarding ? 'MainTabs' : 'Onboarding'), [hasCompletedOnboarding]);
 
+  if (status === 'loading') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
+        <ActivityIndicator color={colors.info} size="large" />
+      </View>
+    );
+  }
+
+  if (status === 'signedOut') {
+    return <AuthScreen />;
+  }
+
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer key={hasCompletedOnboarding ? 'app' : 'setup'} theme={navigationTheme}>
       <Stack.Navigator
         initialRouteName={initialRoute}
         screenOptions={{
