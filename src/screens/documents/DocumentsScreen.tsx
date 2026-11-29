@@ -21,6 +21,7 @@ export function DocumentsScreen() {
   const filteredDocuments = useMemo(
     () =>
       scopedDocuments.filter((document) => {
+        if (!document.isCurrent) return false; // older versions live in each document's history
         const status = getDocumentStatus(document);
         const matchesQuery =
           document.title.toLowerCase().includes(query.toLowerCase()) ||
@@ -55,6 +56,7 @@ export function DocumentsScreen() {
 
   const recentlyUploaded = [...scopedDocuments].filter((document) => document.isCurrent).sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, 3);
   const renewalDocs = scopedDocuments.filter((document) => {
+    if (!document.isCurrent) return false;
     const status = getDocumentStatus(document);
     return status === 'Expiring Soon' || status === 'Expired';
   });
@@ -63,7 +65,7 @@ export function DocumentsScreen() {
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Documents</Text>
-        <Text style={styles.subtitle}>Keep versioned permits, certificates, photos, and COIs organized by business, truck, and event.</Text>
+        <Text style={styles.subtitle}>Permits, certificates, photos and insurance, organized by truck.</Text>
         <TruckSwitcher
           onSelect={setSelectedTruckId}
           selectedTruckId={selectedTruckId}

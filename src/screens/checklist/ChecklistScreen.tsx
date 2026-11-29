@@ -33,7 +33,7 @@ export function ChecklistScreen() {
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Checklist</Text>
-        <Text style={styles.subtitle}>Startup, inspection, renewal, and event tasks stay grouped by scope and status.</Text>
+        <Text style={styles.subtitle}>Everything you need to operate legally, grouped by type.</Text>
         <TruckSwitcher
           onSelect={setSelectedTruckId}
           selectedTruckId={selectedTruckId}
@@ -50,7 +50,7 @@ export function ChecklistScreen() {
       <ProgressCard completed={completed} label={`${segment} progress`} total={filteredRequirements.length} />
 
       <View style={styles.tipCard}>
-        <Text style={styles.tipTitle}>Assistant Tip</Text>
+        <Text style={styles.tipTitle}>Tip</Text>
         <Text style={styles.tipBody}>
           Start with anything marked missing, reinspection needed, or expiring soon. Those usually have the biggest score impact.
         </Text>

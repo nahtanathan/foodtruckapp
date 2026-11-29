@@ -58,7 +58,7 @@ export function CalendarScreen() {
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Calendar</Text>
-        <Text style={styles.subtitle}>See deadlines, inspections, events, and overdue items in one mobile-first timeline.</Text>
+        <Text style={styles.subtitle}>Deadlines, inspections and events at a glance.</Text>
         <TruckSwitcher
           onSelect={setSelectedTruckId}
           selectedTruckId={selectedTruckId}

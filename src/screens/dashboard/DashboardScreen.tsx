@@ -39,7 +39,7 @@ export function DashboardScreen() {
     ? overdueItems.includes(nextAction)
       ? 'This has expired. Renew it and upload the new copy.'
       : expiringSoon.includes(nextAction)
-        ? `Expires ${formatDate(nextAction.expirationDate)}. Start the renewal now.`
+        ? `Due ${formatDate(nextAction.dueDate ?? nextAction.expirationDate)}. Get it handled now.`
         : nextAction.requiredDocumentType
           ? `Upload your ${nextAction.requiredDocumentType.toLowerCase()} if you have it, or tap to see how to get it.`
           : "Tap I have this if it's already done, or Details to see who to contact."

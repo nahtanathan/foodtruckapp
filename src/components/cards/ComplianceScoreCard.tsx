@@ -19,7 +19,7 @@ export function ComplianceScoreCard({ breakdown, subtitle }: ComplianceScoreCard
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
         <View style={[styles.scoreBubble, { borderColor: `${tone}55`, backgroundColor: `${tone}1A` }]}>
-          <Text style={[styles.scoreValue, { color: tone }]}>{breakdown.score}</Text>
+          <Text style={[styles.scoreValue, { color: tone }]}>{breakdown.score}%</Text>
         </View>
       </View>
 

@@ -59,14 +59,25 @@ type AppContextValue = {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+// The sample data was written around May 5, 2026. Shift every date so the demo always looks current.
+const SAMPLE_ANCHOR = new Date('2026-05-05T12:00:00Z').getTime();
+function currentSampleData(): AppSeed {
+  const offset = Date.now() - SAMPLE_ANCHOR;
+  return JSON.parse(JSON.stringify(mockData), (_key, value) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)
+      ? new Date(new Date(value).getTime() + offset).toISOString()
+      : value,
+  ) as AppSeed;
+}
+
 export function AppProvider({ children }: PropsWithChildren) {
   const isDemo = !supabase;
-  const [data, setData] = useState<AppSeed>(mockData);
+  const [data, setData] = useState<AppSeed>(() => (supabase ? mockData : currentSampleData()));
   const [status, setStatus] = useState<AppStatus>(isDemo ? 'onboarding' : 'loading');
   const [session, setSession] = useState<Session | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [selectedTruckId, setSelectedTruckId] = useState<TruckScope>('all');
-  const dataRef = useRef<AppSeed>(mockData);
+  const dataRef = useRef<AppSeed>(data);
 
   const loadWorkspace = useCallback(async (nextSession: Session | null) => {
     if (!supabase) return;
