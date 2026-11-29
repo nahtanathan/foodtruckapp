@@ -87,9 +87,11 @@ test('upload screen opens from a checklist item', async ({ page }) => {
 test('adding a city adds its permits', async ({ page }) => {
   await tap(page, 'Settings', true);
   await tap(page, 'Edit details or where you operate');
-  await tap(page, 'Alabaster, AL', true);
+  await fill(page, 'Add a county or city', 'Tusca');
+  await tap(page, 'Tuscaloosa County', true);
+  await expect(page.getByText('General guidance until we research it').filter({ visible: true }).first()).toBeVisible();
   await tap(page, 'Save', true);
-  await expect(page.getByText(/Added \d+ items? for the new area|Service area updated/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/Added \d+ items? for the new area/).filter({ visible: true })).toBeVisible();
 });
 
 test('event shows what the organizer needs', async ({ page }) => {

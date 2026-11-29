@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { FeedbackBox } from '../../components/forms/FeedbackBox';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
 import { SectionHeader } from '../../components/ui/SectionHeader';
@@ -49,6 +50,9 @@ export function SettingsScreen() {
       <SettingsLink label="Contacts" onPress={() => navigation.navigate('Contacts')} />
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
       <SettingsLink label="Readiness Packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
+
+      <SectionHeader title="Notes for the team" caption="Bugs, confusing spots, ideas, or a rule that's wrong where you work." />
+      <FeedbackBox kind="note" placeholder="What should we fix or add?" title="Send a note" />
 
       <SectionHeader title="Reminders" caption="Alerts 30, 14, 7 and 1 day before anything expires." />
       <View style={styles.card}>

@@ -27,6 +27,7 @@ export type AppointmentType = 'Fire Inspection' | 'Health Inspection' | 'Busines
 export type EventStatus = 'Planned' | 'Confirmed' | 'Needs Documents' | 'Ready' | 'Complete';
 export type VerificationStatus = 'Verified' | 'Needs Review' | 'Draft';
 export type NotificationType =
+  | 'rule update'
   | 'expiration reminder'
   | 'renewal window opened'
   | 'appointment reminder'
@@ -167,6 +168,9 @@ export type Requirement = {
   lastVerifiedAt?: string;
   /** How often this renews, when the cycle is standard. Used to fill in expiration dates automatically. */
   renewalIntervalDays?: number;
+  /** Which shared rule this came from ("ruleId@placeId"), so rule updates can flow into the checklist. */
+  ruleKey?: string;
+  ruleVersion?: number;
 };
 
 export type DocumentRecord = {

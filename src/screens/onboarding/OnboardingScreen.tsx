@@ -7,8 +7,9 @@ import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
 import { colors, gradients } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { emptyQuestionnaire, launchJurisdictions } from '../../lib/workspace/createWorkspace';
-import { QuestionnaireAnswers } from '../../types/models';
+import { emptyQuestionnaire } from '../../lib/workspace/createWorkspace';
+import { PlacePicker } from '../../components/forms/PlacePicker';
+import { Jurisdiction, QuestionnaireAnswers } from '../../types/models';
 
 const questions: Array<[keyof QuestionnaireAnswers, string]> = [
   ['usePropane', 'We cook with propane'],
@@ -31,20 +32,17 @@ export function OnboardingScreen() {
   const [phone, setPhone] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [truckName, setTruckName] = useState('');
-  const [jurisdictionIds, setJurisdictionIds] = useState<string[]>(['jur_1']);
+  const [places, setPlaces] = useState<Jurisdiction[]>([]);
   const [answers, setAnswers] = useState<QuestionnaireAnswers>(emptyQuestionnaire);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const toggleJurisdiction = (id: string) =>
-    setJurisdictionIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
 
   const submit = async () => {
     if (!businessName.trim() || !truckName.trim()) {
       setError('Add your business name and your first truck.');
       return;
     }
-    if (!jurisdictionIds.some((id) => id !== 'jur_1')) {
+    if (!places.length) {
       setError('Pick at least one county or city where you operate.');
       return;
     }
@@ -55,8 +53,8 @@ export function OnboardingScreen() {
       phone: phone.trim(),
       businessName: businessName.trim(),
       truckName: truckName.trim(),
-      jurisdictionIds,
-      questionnaire: { ...answers, multipleCities: jurisdictionIds.length > 3, eventPermits: answers.temporaryEvents },
+      places,
+      questionnaire: { ...answers, multipleCities: places.filter((place) => place.type === 'city').length > 1, eventPermits: answers.temporaryEvents },
     });
     setBusy(false);
   };
@@ -69,7 +67,7 @@ export function OnboardingScreen() {
         </View>
         <Text style={styles.heroTitle}>Set up your business</Text>
         <Text style={styles.heroBody}>
-          Answer a few questions and we'll build your permit and inspection checklist for Central Alabama.
+          Answer a few questions and we'll build your permit and inspection checklist for the places you sell.
           {accountEmail ? `\nSigned in as ${accountEmail}` : ''}
         </Text>
       </LinearGradient>
@@ -102,22 +100,8 @@ export function OnboardingScreen() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Where do you operate?</Text>
-            <View style={styles.chipGrid}>
-              {launchJurisdictions.map((jurisdiction) => {
-                const on = jurisdictionIds.includes(jurisdiction.id);
-                return (
-                  <Pressable
-                    key={jurisdiction.id}
-                    onPress={() => toggleJurisdiction(jurisdiction.id)}
-                    style={[styles.chip, on ? styles.chipOn : styles.chipOff]}
-                  >
-                    <Text style={[styles.chipText, { color: on ? colors.success : colors.textSecondary }]}>
-                      {jurisdiction.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <Text style={styles.cardCaption}>Add each county and city you sell in. We'll build the permits for each one.</Text>
+            <PlacePicker onChange={setPlaces} value={places} />
           </View>
 
           <View style={styles.card}>

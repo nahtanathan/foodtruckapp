@@ -6,7 +6,11 @@ import { useToast } from '../components/ui/Toast';
 import { deleteAllFiles } from '../lib/documents/storage';
 import { cancelAllPhoneReminders, requestReminderPermission, syncPhoneReminders } from '../lib/notifications';
 import { supabase } from '../lib/supabase/client';
-import { createTruck, createWorkspace, buildStarterRequirements, OnboardingInput } from '../lib/workspace/createWorkspace';
+import { createTruck, createWorkspace, mergePlaces, OnboardingInput } from '../lib/workspace/createWorkspace';
+import { syncRequirements, SyncChange } from '../lib/rules/engine';
+import { withStates } from '../lib/rules/places';
+import { getRules, loadRules } from '../lib/rules/store';
+import { Jurisdiction } from '../types/models';
 import {
   AppSeed,
   Appointment,
@@ -41,7 +45,7 @@ type AppContextValue = {
   finishOnboarding: (input: Omit<OnboardingInput, 'userId' | 'email'>) => Promise<void>;
   saveTruck: (values: Partial<Truck>, truckId?: string) => void;
   updateBusiness: (patch: Partial<AppSeed['business']>) => void;
-  updateServiceArea: (jurisdictionIds: string[]) => void;
+  updateServiceArea: (places: Jurisdiction[]) => void;
   updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
   markHave: (requirementIds: string[]) => void;
   justOnboarded: boolean;
@@ -65,8 +69,6 @@ type AppContextValue = {
 const AppContext = createContext<AppContextValue | null>(null);
 
 // The sample data was written around May 5, 2026. Shift every date so the demo always looks current.
-const isDoneStatus = (status: string) => status === 'Valid' || status === 'Complete';
-
 const SAMPLE_ANCHOR = new Date('2026-05-05T12:00:00Z').getTime();
 function currentSampleData(): AppSeed {
   const offset = Date.now() - SAMPLE_ANCHOR;
@@ -157,6 +159,40 @@ export function AppProvider({ children }: PropsWithChildren) {
     [persist],
   );
 
+  // Once per session: pull the latest permit rules and fold any changes into the checklist.
+  const rulesSynced = useRef(false);
+  useEffect(() => {
+    if (status !== 'ready' || isDemo || rulesSynced.current) return;
+    rulesSynced.current = true;
+    void loadRules().then((rules) => {
+      const { requirements, changes } = syncRequirements(dataRef.current, rules);
+      if (!changes.length) return;
+      const now = new Date().toISOString();
+      const describe = (change: SyncChange) =>
+        change.kind === 'added' ? `New: ${change.title}` : change.kind === 'updated' ? `Updated: ${change.title}` : `No longer needed: ${change.title}`;
+      update((current) => ({
+        ...current,
+        requirements,
+        notifications: [
+          ...changes.map((change, index) => ({
+            id: `note_${Date.now().toString(36)}${index}`,
+            businessId: current.business.id,
+            userId: current.user.id,
+            title: 'Permit rules updated',
+            body: describe(change),
+            notificationType: 'rule update' as const,
+            scheduledFor: now,
+            sentAt: now,
+            status: 'sent' as const,
+            createdAt: now,
+          })),
+          ...current.notifications,
+        ].slice(0, 100),
+      }));
+      toast(changes.length === 1 ? describe(changes[0]!) : `Permit rules updated: ${changes.length} changes in your checklist`, 'info');
+    });
+  }, [isDemo, status, toast, update]);
+
   const finishOnboarding = useCallback(
     async (input: Omit<OnboardingInput, 'userId' | 'email'>) => {
       if (!supabase || !session) {
@@ -190,16 +226,13 @@ export function AppProvider({ children }: PropsWithChildren) {
           };
         }
         const truck = createTruck(current.business.id, values);
-        const jurisdictionIds = current.businessJurisdictionIds;
-        const newRequirements = buildStarterRequirements(current.business.id, [truck.id], jurisdictionIds, current.questionnaire).filter(
-          (requirement) => requirement.truckId,
-        );
+        const withTruck = { ...current, trucks: [...current.trucks, truck] };
+        const { requirements } = syncRequirements(withTruck, getRules());
         toast(`${truck.name} added with its own checklist`);
         return {
-          ...current,
-          trucks: [...current.trucks, truck],
-          truckJurisdictionIds: { ...current.truckJurisdictionIds, [truck.id]: jurisdictionIds },
-          requirements: [...current.requirements, ...newRequirements],
+          ...withTruck,
+          truckJurisdictionIds: { ...current.truckJurisdictionIds, [truck.id]: current.businessJurisdictionIds },
+          requirements,
         };
       });
     },
@@ -318,44 +351,21 @@ export function AppProvider({ children }: PropsWithChildren) {
     [update],
   );
 
-  // Adding a city or county pulls in its permits for every truck; removing one marks its items not applicable.
+  // Adding a city or county pulls in its permits for every truck; removing one retires its open items.
   const updateServiceArea = useCallback(
-    (jurisdictionIds: string[]) => {
+    (places: Jurisdiction[]) => {
       update((current) => {
-        const before = current.businessJurisdictionIds;
-        const added = jurisdictionIds.filter((id) => !before.includes(id));
-        const removed = before.filter((id) => !jurisdictionIds.includes(id));
-        const truckIds = current.trucks.filter((truck) => truck.active).map((truck) => truck.id);
-        const key = (item: Requirement) => `${item.title}|${item.truckId ?? ''}`;
-        const existing = new Set(current.requirements.map(key));
-        const fresh = added.length
-          ? buildStarterRequirements(current.business.id, truckIds, jurisdictionIds, current.questionnaire).filter(
-              (item) => !existing.has(key(item)),
-            )
-          : [];
-        const now = new Date().toISOString();
-        toast(
-          fresh.length
-            ? `Added ${fresh.length} item${fresh.length === 1 ? '' : 's'} for the new area`
-            : removed.length
-              ? 'Service area updated'
-              : 'Saved',
-        );
-        return {
+        const full = withStates(places);
+        const next = {
           ...current,
-          businessJurisdictionIds: jurisdictionIds,
-          truckJurisdictionIds: Object.fromEntries(truckIds.map((id) => [id, jurisdictionIds])),
-          requirements: [
-            ...current.requirements.map((item) =>
-              item.jurisdictionId && removed.includes(item.jurisdictionId) && !isDoneStatus(item.status)
-                ? { ...item, status: 'Not Applicable' as const, updatedAt: now }
-                : item.jurisdictionId && added.includes(item.jurisdictionId) && item.status === 'Not Applicable'
-                  ? { ...item, status: 'Missing' as const, updatedAt: now }
-                  : item,
-            ),
-            ...fresh,
-          ],
+          jurisdictions: mergePlaces(current.jurisdictions, full),
+          businessJurisdictionIds: full.map((place) => place.id),
+          truckJurisdictionIds: Object.fromEntries(current.trucks.map((truck) => [truck.id, full.map((place) => place.id)])),
         };
+        const { requirements, changes } = syncRequirements(next, getRules());
+        const added = changes.filter((change) => change.kind === 'added').length;
+        toast(added ? `Added ${added} item${added === 1 ? '' : 's'} for the new area` : 'Service area updated');
+        return { ...next, requirements };
       });
     },
     [toast, update],

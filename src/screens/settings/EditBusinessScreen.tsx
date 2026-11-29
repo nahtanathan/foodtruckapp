@@ -1,11 +1,12 @@
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { ErrorText, Field, Group, PrimaryButton } from '../../components/forms/FormFields';
-import { FilterChip } from '../../components/ui/FilterChip';
+import { PlacePicker } from '../../components/forms/PlacePicker';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
 import { useAppState } from '../../core/AppProvider';
-import { launchJurisdictions } from '../../lib/workspace/createWorkspace';
+import { Jurisdiction } from '../../types/models';
 
 export function EditBusinessScreen() {
   const navigation = useNavigation<any>();
@@ -14,15 +15,18 @@ export function EditBusinessScreen() {
   const [phone, setPhone] = useState(data.business.phone ?? '');
   const [email, setEmail] = useState(data.business.email ?? '');
   const [address, setAddress] = useState(data.business.address ?? '');
-  const [areas, setAreas] = useState<string[]>(data.businessJurisdictionIds);
+  const initial = data.businessJurisdictionIds
+    .map((id) => data.jurisdictions.find((place) => place.id === id))
+    .filter((place): place is Jurisdiction => !!place && place.type !== 'state');
+  const [areas, setAreas] = useState<Jurisdiction[]>(initial);
   const [error, setError] = useState<string | null>(null);
 
   const save = () => {
     if (!name.trim()) return setError('Add your business name.');
-    if (!areas.some((id) => id !== 'jur_1')) return setError('Pick at least one county or city where you operate.');
+    if (!areas.length) return setError('Add at least one county or city where you operate.');
     updateBusiness({ name: name.trim(), phone: phone.trim(), email: email.trim(), address: address.trim() });
-    const changed = areas.length !== data.businessJurisdictionIds.length || areas.some((id) => !data.businessJurisdictionIds.includes(id));
-    if (changed) updateServiceArea(areas.includes('jur_1') ? areas : ['jur_1', ...areas]);
+    const changed = areas.length !== initial.length || areas.some((place) => !initial.some((item) => item.id === place.id));
+    if (changed) updateServiceArea(areas);
     navigation.goBack();
   };
 
@@ -32,21 +36,10 @@ export function EditBusinessScreen() {
       <Field label="Phone" onChangeText={setPhone} value={phone} />
       <Field label="Email" onChangeText={setEmail} value={email} />
       <Field label="Address" onChangeText={setAddress} value={address} />
-      <Group label="Where you operate (adding one adds its permits to your checklist)">
-        {launchJurisdictions
-          .filter((jurisdiction) => jurisdiction.id !== 'jur_1')
-          .map((jurisdiction) => (
-            <FilterChip
-              key={jurisdiction.id}
-              active={areas.includes(jurisdiction.id)}
-              label={jurisdiction.name}
-              onPress={() =>
-                setAreas((current) =>
-                  current.includes(jurisdiction.id) ? current.filter((id) => id !== jurisdiction.id) : [...current, jurisdiction.id],
-                )
-              }
-            />
-          ))}
+      <Group label="Where you operate (adding a place adds its permits to your checklist)">
+        <View style={{ width: '100%' }}>
+          <PlacePicker onChange={setAreas} value={areas} />
+        </View>
       </Group>
       <ErrorText message={error} />
       <PrimaryButton label="Save" onPress={save} />
