@@ -3,6 +3,7 @@ export type RootStackParamList = {
   MainTabs: undefined;
   RequirementDetail: { requirementId: string };
   DocumentDetail: { documentId: string };
+  UploadDocument: { requirementId?: string; replaceDocumentId?: string } | undefined;
   AppointmentDetail: { appointmentId: string };
   Events: undefined;
   EventDetail: { eventId: string };

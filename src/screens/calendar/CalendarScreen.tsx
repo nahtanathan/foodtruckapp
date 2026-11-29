@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AppointmentRow } from '../../components/lists/AppointmentRow';
@@ -16,8 +16,15 @@ export function CalendarScreen() {
   const navigation = useNavigation<any>();
   const { data, scopedAppointments, scopedEvents, scopedRequirements, selectedTruckId, setSelectedTruckId } = useAppState();
 
-  const anchor = new Date('2026-05-05T12:00:00-05:00');
-  const monthCells = getMonthGrid(anchor);
+  const today = new Date();
+  const [anchor, setAnchor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const monthCells = useMemo(() => getMonthGrid(anchor), [anchor]);
+  const shiftMonth = (delta: number) => setAnchor((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
+  const isToday = (cellDate?: Date) =>
+    Boolean(cellDate) &&
+    cellDate!.getFullYear() === today.getFullYear() &&
+    cellDate!.getMonth() === today.getMonth() &&
+    cellDate!.getDate() === today.getDate();
 
   const itemDots = useMemo(() => {
     const map = new Map<string, CalendarDot[]>();
@@ -43,6 +50,7 @@ export function CalendarScreen() {
 
   const upcomingDeadlines = [...scopedRequirements]
     .filter((requirement) => requirement.dueDate || requirement.expirationDate)
+    .filter((requirement) => requirement.status !== 'Not Applicable')
     .sort((left, right) => new Date(left.dueDate ?? left.expirationDate ?? '').getTime() - new Date(right.dueDate ?? right.expirationDate ?? '').getTime())
     .slice(0, 4);
 
@@ -59,7 +67,17 @@ export function CalendarScreen() {
       </View>
 
       <View style={styles.calendarCard}>
-        <Text style={styles.calendarTitle}>May 2026</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable hitSlop={12} onPress={() => shiftMonth(-1)}>
+            <Text style={styles.calendarTitle}>‹</Text>
+          </Pressable>
+          <Text style={styles.calendarTitle}>
+            {new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(anchor)}
+          </Text>
+          <Pressable hitSlop={12} onPress={() => shiftMonth(1)}>
+            <Text style={styles.calendarTitle}>›</Text>
+          </Pressable>
+        </View>
         <View style={styles.weekdays}>
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
             <Text key={day} style={styles.weekdayText}>
@@ -72,7 +90,7 @@ export function CalendarScreen() {
             const dots = itemDots.get(cell.key) ?? [];
             return (
               <View key={cell.key} style={styles.cell}>
-                <Text style={[styles.cellText, cell.dayNumber === 5 && styles.todayText]}>{cell.dayNumber ?? ''}</Text>
+                <Text style={[styles.cellText, isToday(cell.date) && styles.todayText]}>{cell.dayNumber ?? ''}</Text>
                 <View style={styles.dotRow}>
                   {dots.map((dot) => (
                     <View key={dot.key} style={[styles.dot, { backgroundColor: dot.color }]} />

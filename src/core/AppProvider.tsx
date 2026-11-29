@@ -35,6 +35,9 @@ type AppContextValue = {
   finishOnboarding: (input: Omit<OnboardingInput, 'userId' | 'email'>) => Promise<void>;
   saveTruck: (values: Partial<Truck>, truckId?: string) => void;
   updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
+  addDocument: (document: DocumentRecord) => void;
+  removeDocument: (documentId: string) => void;
+  userId: string | null;
   signOut: () => Promise<void>;
   scopedRequirements: Requirement[];
   scopedDocuments: DocumentRecord[];
@@ -169,6 +172,50 @@ export function AppProvider({ children }: PropsWithChildren) {
     [update],
   );
 
+  const addDocument = useCallback(
+    (document: DocumentRecord) => {
+      update((current) => {
+        const sameSlot = (item: DocumentRecord) =>
+          item.isCurrent &&
+          ((document.requirementId && item.requirementId === document.requirementId) ||
+            (!document.requirementId &&
+              item.documentType === document.documentType &&
+              item.truckId === document.truckId &&
+              item.title === document.title));
+        const previous = current.documents.filter(sameSlot);
+        const version = previous.reduce((max, item) => Math.max(max, item.version), 0) + 1;
+        const documents = [
+          ...current.documents.map((item) => (sameSlot(item) ? { ...item, isCurrent: false } : item)),
+          { ...document, version },
+        ];
+        const requirements = document.requirementId
+          ? current.requirements.map((requirement) => {
+              if (requirement.id !== document.requirementId) return requirement;
+              const expiration = document.expirationDate ?? requirement.expirationDate;
+              const daysLeft = expiration ? (new Date(expiration).getTime() - Date.now()) / 86400000 : null;
+              return {
+                ...requirement,
+                expirationDate: expiration,
+                lastCompletedDate: document.issueDate ?? new Date().toISOString(),
+                status:
+                  daysLeft === null ? 'Complete' : daysLeft < 0 ? 'Expired' : daysLeft <= 30 ? 'Expiring Soon' : 'Valid',
+                updatedAt: new Date().toISOString(),
+              } as Requirement;
+            })
+          : current.requirements;
+        return { ...current, documents, requirements };
+      });
+    },
+    [update],
+  );
+
+  const removeDocument = useCallback(
+    (documentId: string) => {
+      update((current) => ({ ...current, documents: current.documents.filter((item) => item.id !== documentId) }));
+    },
+    [update],
+  );
+
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut();
   }, []);
@@ -213,6 +260,9 @@ export function AppProvider({ children }: PropsWithChildren) {
       finishOnboarding,
       saveTruck,
       updateRequirement,
+      addDocument,
+      removeDocument,
+      userId: session?.user.id ?? null,
       signOut,
       ...scoped,
       getTruckCompliance: (truckId) =>
@@ -222,7 +272,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
+    [addDocument, removeDocument, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

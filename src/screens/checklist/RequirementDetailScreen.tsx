@@ -26,7 +26,10 @@ export function RequirementDetailScreen() {
   }
 
   const relatedDocuments = data.documents.filter(
-    (document) => document.requirementId === requirement.id || document.documentType === requirement.requiredDocumentType,
+    (document) =>
+      document.isCurrent &&
+      (document.requirementId === requirement.id ||
+        (!document.requirementId && document.documentType === requirement.requiredDocumentType && document.truckId === requirement.truckId)),
   );
   const relatedAppointments = data.appointments.filter((appointment) => appointment.requirementId === requirement.id);
   const truck = data.trucks.find((item) => item.id === requirement.truckId);
@@ -134,6 +137,12 @@ export function RequirementDetailScreen() {
           style={styles.actionButton}
         >
           <Text style={styles.actionText}>Mark Not Applicable</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Upload Proof</Text>
         </Pressable>
         <Pressable onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })} style={styles.actionButton}>
           <Text style={styles.actionText}>Mark In Progress</Text>

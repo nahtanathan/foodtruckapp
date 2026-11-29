@@ -10,6 +10,7 @@ import { ChecklistScreen } from '../screens/checklist/ChecklistScreen';
 import { RequirementDetailScreen } from '../screens/checklist/RequirementDetailScreen';
 import { DocumentsScreen } from '../screens/documents/DocumentsScreen';
 import { DocumentDetailScreen } from '../screens/documents/DocumentDetailScreen';
+import { UploadDocumentScreen } from '../screens/documents/UploadDocumentScreen';
 import { CalendarScreen } from '../screens/calendar/CalendarScreen';
 import { AppointmentDetailScreen } from '../screens/calendar/AppointmentDetailScreen';
 import { EventsScreen } from '../screens/events/EventsScreen';
@@ -100,6 +101,7 @@ export function RootNavigator() {
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="RequirementDetail" component={RequirementDetailScreen} />
         <Stack.Screen name="DocumentDetail" component={DocumentDetailScreen} />
+        <Stack.Screen name="UploadDocument" component={UploadDocumentScreen} />
         <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} />
         <Stack.Screen name="Events" component={EventsScreen} />
         <Stack.Screen name="EventDetail" component={EventDetailScreen} />

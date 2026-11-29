@@ -51,9 +51,9 @@ export function DocumentsScreen() {
             (document.documentType === requirement.requiredDocumentType && document.isCurrent),
         ),
     )
-    .slice(0, 3);
+    .slice(0, 5);
 
-  const recentlyUploaded = [...scopedDocuments].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, 3);
+  const recentlyUploaded = [...scopedDocuments].filter((document) => document.isCurrent).sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, 3);
   const renewalDocs = scopedDocuments.filter((document) => {
     const status = getDocumentStatus(document);
     return status === 'Expiring Soon' || status === 'Expired';
@@ -85,7 +85,7 @@ export function DocumentsScreen() {
         ))}
       </View>
 
-      <Pressable style={styles.primaryButton}>
+      <Pressable onPress={() => navigation.navigate('UploadDocument')} style={styles.primaryButton}>
         <Text style={styles.primaryButtonText}>Add Document</Text>
       </Pressable>
 
@@ -107,10 +107,14 @@ export function DocumentsScreen() {
 
       <SectionHeader title="Missing Required Documents" caption="Placeholders surfaced from active requirements." />
       {missingDocPlaceholders.map((requirement) => (
-        <View key={requirement.id} style={styles.placeholderCard}>
+        <Pressable
+          key={requirement.id}
+          onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
+          style={styles.placeholderCard}
+        >
           <Text style={styles.placeholderTitle}>{requirement.title}</Text>
-          <Text style={styles.placeholderBody}>Needed: {requirement.requiredDocumentType}</Text>
-        </View>
+          <Text style={styles.placeholderBody}>Needed: {requirement.requiredDocumentType} • Tap to upload</Text>
+        </Pressable>
       ))}
 
       <SectionHeader title="Recently Uploaded" caption="Latest file activity and proof photos." />
