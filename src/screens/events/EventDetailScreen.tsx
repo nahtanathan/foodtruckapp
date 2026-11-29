@@ -73,8 +73,11 @@ export function EventDetailScreen() {
         </View>
       ) : null}
 
-      <Pressable onPress={() => Alert.alert('Packet generator', 'This is where event packet export will attach next.')} style={styles.primaryButton}>
+      <Pressable onPress={() => navigation.navigate('Packet', { eventId: event.id })} style={styles.primaryButton}>
         <Text style={styles.primaryButtonText}>Generate Vendor Packet</Text>
+      </Pressable>
+      <Pressable onPress={() => navigation.navigate('EditEvent', { eventId: event.id })} style={styles.primaryButton}>
+        <Text style={styles.primaryButtonText}>Edit event</Text>
       </Pressable>
     </Screen>
   );
@@ -114,7 +117,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   primaryButton: {
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 16,
     alignItems: 'center',

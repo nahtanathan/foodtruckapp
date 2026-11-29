@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
@@ -6,16 +7,22 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
+import { confirmAction } from '../../components/forms/FormFields';
+import { phoneRemindersSupported, requestReminderPermission } from '../../lib/notifications';
+
+const EMAIL_REMINDERS_LIVE = false;
 
 export function SettingsScreen() {
   const navigation = useNavigation<any>();
-  const { data, reopenOnboarding } = useAppState();
+  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError, updateBusiness, deleteAccount } = useAppState();
+  const remindersOn = data.business.emailRemindersEnabled !== false;
+  const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Settings</Text>
-        <Text style={styles.subtitle}>Profile, business controls, team roles, reminders, future billing, and admin-ready placeholders.</Text>
+        <Text style={styles.subtitle}>Your profile, business details, trucks and account.</Text>
       </View>
 
       <View style={styles.card}>
@@ -33,36 +40,95 @@ export function SettingsScreen() {
         <Text style={styles.meta}>Quiet hours: {data.business.quietHours}</Text>
       </View>
 
-      <SectionHeader title="Management" caption="MVP navigation for operational screens." />
+      <SectionHeader title="Management" caption="Trucks, contacts, events and paperwork." />
       <SettingsLink label="Manage Trucks" onPress={() => navigation.navigate('ManageTrucks')} />
       <SettingsLink label="Contacts" onPress={() => navigation.navigate('Contacts')} />
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
-      <SettingsLink label="Manage Jurisdictions" onPress={() => {}} helper="Placeholder for future admin-backed jurisdiction management." />
-      <SettingsLink label="Manage Users / Team" onPress={() => {}} helper="Roles already supported in the data model." />
+      <SettingsLink label="Readiness Packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
 
-      <SectionHeader title="Notifications" caption="Push reminder structure is scaffolded." />
+      <SectionHeader title="Reminders" caption="Alerts 30, 14, 7 and 1 day before anything expires." />
       <View style={styles.card}>
-        <Text style={styles.value}>{data.business.notificationsEnabled ? 'Push enabled' : 'Push disabled'}</Text>
-        <Text style={styles.meta}>Default escalation: 60, 30, 14, 7, 1, day-of, overdue</Text>
+        {phoneRemindersSupported ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.value}>Phone notifications</Text>
+              <Switch
+                onValueChange={async (value) => {
+                  if (value && !(await requestReminderPermission())) {
+                    setNotice('Notifications are blocked. Turn them on in iPhone Settings → Notifications.');
+                    return;
+                  }
+                  setNotice(null);
+                  updateBusiness({ notificationsEnabled: value });
+                }}
+                thumbColor={colors.textPrimary}
+                trackColor={{ false: colors.border, true: colors.success }}
+                value={data.business.notificationsEnabled !== false}
+              />
+            </View>
+            {notice ? <Text style={[styles.meta, { color: colors.warning }]}>{notice}</Text> : null}
+          </>
+        ) : null}
+        {/* Email reminders need a sending domain; flip EMAIL_REMINDERS_LIVE once one is set up. */}
+        {EMAIL_REMINDERS_LIVE ? (
+          <>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={styles.value}>Email reminders</Text>
+          <Switch
+            onValueChange={(value) => updateBusiness({ emailRemindersEnabled: value })}
+            thumbColor={colors.textPrimary}
+            trackColor={{ false: colors.border, true: colors.success }}
+            value={remindersOn}
+          />
+        </View>
+        <Text style={styles.meta}>
+          {remindersOn ? `Sent to ${accountEmail ?? data.user.email} each morning something is coming due.` : 'Off. You can still see everything expiring on the Dashboard.'}
+        </Text>
+          </>
+        ) : phoneRemindersSupported ? null : (
+          <Text style={styles.meta}>Get reminders on your phone with the iPhone app. Until then, the Dashboard shows everything coming due.</Text>
+        )}
       </View>
 
-      <SectionHeader title="Platform readiness" caption="Future monetization and integrations." />
+      <SectionHeader title="Account" caption="Where your data lives." />
       <View style={styles.card}>
-        <Text style={styles.meta}>Supabase configured: {isSupabaseConfigured() ? 'Yes' : 'No - placeholder ready'}</Text>
-        <Text style={styles.meta}>Billing: placeholder only</Text>
-        <Text style={styles.meta}>SMS reminders: reserved for paid plans later</Text>
-        <Text style={styles.meta}>Data export: placeholder only</Text>
+        <Text style={styles.meta}>Cloud sync: {isSupabaseConfigured() ? 'On' : 'Off (demo mode)'}</Text>
       </View>
 
-      <Pressable
-        onPress={() => {
-          reopenOnboarding();
-          navigation.navigate('Onboarding');
-        }}
-        style={styles.secondaryButton}
-      >
-        <Text style={styles.secondaryButtonText}>Preview Onboarding Again</Text>
-      </Pressable>
+      {saveError ? <Text style={[styles.meta, { color: colors.danger }]}>Sync problem: {saveError}</Text> : null}
+      {notice && notice.startsWith('Could not') ? <Text style={[styles.meta, { color: colors.danger }]}>{notice}</Text> : null}
+
+      {isDemo ? (
+        <Pressable
+          onPress={() => {
+            reopenOnboarding();
+            navigation.navigate('Onboarding');
+          }}
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryButtonText}>Preview Onboarding Again</Text>
+        </Pressable>
+      ) : (
+        <>
+          <Pressable onPress={() => void signOut()} style={styles.secondaryButton}>
+            <Text style={styles.secondaryButtonText}>Sign out{accountEmail ? ` (${accountEmail})` : ''}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              confirmAction(
+                'Permanently delete your account, trucks, checklist and every uploaded document? This cannot be undone.',
+                async () => {
+                  const problem = await deleteAccount();
+                  if (problem) setNotice(`Could not delete account: ${problem}`);
+                },
+              )
+            }
+            style={styles.secondaryButton}
+          >
+            <Text style={[styles.secondaryButtonText, { color: colors.danger }]}>Delete account</Text>
+          </Pressable>
+        </>
+      )}
 
       <Disclaimer />
     </Screen>

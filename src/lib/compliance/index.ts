@@ -51,7 +51,8 @@ export function calculateComplianceScore(
   documents: DocumentRecord[],
   inspectionResults: InspectionResult[] = [],
 ): ComplianceBreakdown {
-  let score = 100;
+  let earned = 0;
+  let possible = 0;
   let missingItems = 0;
   let overdueItems = 0;
   let expiringSoonItems = 0;
@@ -59,65 +60,66 @@ export function calculateComplianceScore(
   let failedItems = 0;
   let validItems = 0;
 
+  // Score = share of applicable requirements that are in good shape, with partial credit for work in progress.
   requirements.forEach((requirement) => {
     const status = getRequirementStatus(requirement);
+    if (status === 'Not Applicable') return;
+    possible += 1;
     switch (status) {
+      case 'Valid':
+      case 'Complete':
+        validItems += 1;
+        earned += 1;
+        break;
+      case 'Expiring Soon':
+        expiringSoonItems += 1;
+        earned += 0.75;
+        break;
+      case 'In Progress':
+      case 'Submitted':
+      case 'Waiting':
+      case 'Appointment Needed':
+        expiringSoonItems += status === 'Appointment Needed' ? 1 : 0;
+        earned += 0.4;
+        break;
+      case 'Unknown':
+      case 'Needs Review':
+        unknownItems += 1;
+        earned += 0.2;
+        break;
       case 'Missing':
         missingItems += 1;
-        score -= 14;
         break;
       case 'Expired':
       case 'Rejected':
         overdueItems += 1;
-        score -= 16;
-        break;
-      case 'Expiring Soon':
-      case 'Appointment Needed':
-        expiringSoonItems += 1;
-        score -= 8;
-        break;
-      case 'Unknown':
-      case 'Needs Review':
-      case 'Waiting':
-        unknownItems += 1;
-        score -= 5;
         break;
       case 'Failed':
       case 'Reinspection Needed':
         failedItems += 1;
-        score -= 18;
         break;
-      case 'Valid':
-      case 'Complete':
-        validItems += 1;
-        break;
-      default:
-        score -= 3;
     }
   });
 
-  documents.forEach((document) => {
-    const status = getDocumentStatus(document);
-    if (status === 'Expired') {
-      overdueItems += 1;
-      score -= 8;
-    } else if (status === 'Expiring Soon') {
-      expiringSoonItems += 1;
-      score -= 4;
-    } else if (status === 'Valid') {
-      validItems += 1;
-    }
-  });
+  // Documents not tied to a checklist item still show up in the counts.
+  documents
+    .filter((document) => document.isCurrent && !document.requirementId)
+    .forEach((document) => {
+      const status = getDocumentStatus(document);
+      if (status === 'Expired') overdueItems += 1;
+      else if (status === 'Expiring Soon') expiringSoonItems += 1;
+      else if (status === 'Valid') validItems += 1;
+    });
 
-  inspectionResults.forEach((result) => {
-    if (result.result === 'Failed' || result.result === 'Reinspection Needed') {
-      failedItems += 1;
-      score -= 10;
-    }
-  });
+  const openFailures = inspectionResults.filter(
+    (result) => result.result === 'Failed' || result.result === 'Reinspection Needed',
+  ).length;
+
+  const base = possible ? (earned / possible) * 100 : 100;
+  const score = Math.round(Math.max(0, Math.min(100, base - openFailures * 5)));
 
   return {
-    score: Math.max(18, Math.min(100, score)),
+    score,
     missingItems,
     overdueItems,
     expiringSoonItems,

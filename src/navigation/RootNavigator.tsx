@@ -3,11 +3,18 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { AuthScreen } from '../screens/auth/AuthScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { ChecklistScreen } from '../screens/checklist/ChecklistScreen';
 import { RequirementDetailScreen } from '../screens/checklist/RequirementDetailScreen';
 import { DocumentsScreen } from '../screens/documents/DocumentsScreen';
 import { DocumentDetailScreen } from '../screens/documents/DocumentDetailScreen';
+import { UploadDocumentScreen } from '../screens/documents/UploadDocumentScreen';
+import { EditAppointmentScreen } from '../screens/calendar/EditAppointmentScreen';
+import { EditEventScreen } from '../screens/events/EditEventScreen';
+import { PacketScreen } from '../screens/events/PacketScreen';
+import { EditContactScreen } from '../screens/contacts/EditContactScreen';
 import { CalendarScreen } from '../screens/calendar/CalendarScreen';
 import { AppointmentDetailScreen } from '../screens/calendar/AppointmentDetailScreen';
 import { EventsScreen } from '../screens/events/EventsScreen';
@@ -69,12 +76,24 @@ function MainTabs() {
 }
 
 export function RootNavigator() {
-  const { hasCompletedOnboarding } = useAppState();
+  const { hasCompletedOnboarding, status } = useAppState();
 
   const initialRoute = useMemo(() => (hasCompletedOnboarding ? 'MainTabs' : 'Onboarding'), [hasCompletedOnboarding]);
 
+  if (status === 'loading') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
+        <ActivityIndicator color={colors.info} size="large" />
+      </View>
+    );
+  }
+
+  if (status === 'signedOut') {
+    return <AuthScreen />;
+  }
+
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer key={hasCompletedOnboarding ? 'app' : 'setup'} theme={navigationTheme}>
       <Stack.Navigator
         initialRouteName={initialRoute}
         screenOptions={{
@@ -86,12 +105,17 @@ export function RootNavigator() {
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="RequirementDetail" component={RequirementDetailScreen} />
         <Stack.Screen name="DocumentDetail" component={DocumentDetailScreen} />
+        <Stack.Screen name="UploadDocument" component={UploadDocumentScreen} />
         <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} />
         <Stack.Screen name="Events" component={EventsScreen} />
         <Stack.Screen name="EventDetail" component={EventDetailScreen} />
         <Stack.Screen name="Contacts" component={ContactsScreen} />
         <Stack.Screen name="ManageTrucks" component={ManageTrucksScreen} />
         <Stack.Screen name="EditTruck" component={EditTruckScreen} />
+        <Stack.Screen name="EditAppointment" component={EditAppointmentScreen} />
+        <Stack.Screen name="EditEvent" component={EditEventScreen} />
+        <Stack.Screen name="EditContact" component={EditContactScreen} />
+        <Stack.Screen name="Packet" component={PacketScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -13,6 +13,8 @@ export const colors = {
   warning: '#F3A93B',
   danger: '#FF5D5D',
   info: '#4A9DFF',
+  // Button fill: passes WCAG AA contrast with white text (4.8:1).
+  primary: '#2563EB',
   purple: '#A273FF',
   overlay: 'rgba(3, 4, 6, 0.84)',
 } as const;

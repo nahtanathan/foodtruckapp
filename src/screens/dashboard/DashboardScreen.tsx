@@ -23,6 +23,7 @@ export function DashboardScreen() {
     selectedTruck,
     selectedTruckId,
     setSelectedTruckId,
+    updateRequirement,
   } = useAppState();
 
   const breakdown = calculateComplianceScore(scopedRequirements, scopedDocuments, scopedInspectionResults);
@@ -32,25 +33,28 @@ export function DashboardScreen() {
   const upcomingAppointments = getUpcomingItems(scopedAppointments, 14).slice(0, 3);
   const highestRisk = getHighestRiskTruck(data.trucks, data.requirements, data.documents, data.inspectionResults);
 
-  const nextAction =
-    [...missingItems, ...overdueItems, ...expiringSoon]
-      .sort((left, right) => new Date(left.nextActionDate ?? left.dueDate ?? '').getTime() - new Date(right.nextActionDate ?? right.dueDate ?? '').getTime())[0] ??
-    scopedRequirements[0] ??
-    data.requirements[0];
-  const nextActionCard = nextAction ?? {
-    title: 'No active actions',
-    notes: 'Your current scope does not have any pending next actions.',
-    nextActionDate: undefined,
-    dueDate: undefined,
-  };
+  // Most urgent first: expired/overdue, then expiring soon, then missing paperwork.
+  const nextAction = [...overdueItems, ...expiringSoon, ...getMissingItems(scopedRequirements)][0];
+  const nextActionReason = nextAction
+    ? overdueItems.includes(nextAction)
+      ? 'This has expired. Renew it and upload the new copy.'
+      : expiringSoon.includes(nextAction)
+        ? `Due ${formatDate(nextAction.dueDate ?? nextAction.expirationDate)}. Get it handled now.`
+        : nextAction.requiredDocumentType
+          ? `Upload your ${nextAction.requiredDocumentType.toLowerCase()} if you have it, or tap to see how to get it.`
+          : "Tap I have this if it's already done, or Details to see who to contact."
+    : '';
+  const remaining = getMissingItems(scopedRequirements).length + overdueItems.length;
 
   return (
     <Screen>
       <View style={styles.hero}>
-        <Text style={styles.eyebrow}>Central Alabama</Text>
-        <Text style={styles.title}>Compliance Dashboard</Text>
+        <Text style={styles.eyebrow}>{data.business.name}</Text>
+        <Text style={styles.title}>Dashboard</Text>
         <Text style={styles.subtitle}>
-          Track every truck, every permit, and every inspection window without losing the company-wide view.
+          {remaining
+            ? `${remaining} item${remaining === 1 ? '' : 's'} still need attention. Start with the one below.`
+            : "You're all caught up. We'll flag anything before it expires."}
         </Text>
         <TruckSwitcher
           onSelect={setSelectedTruckId}
@@ -59,40 +63,70 @@ export function DashboardScreen() {
         />
       </View>
 
+      {nextAction ? (
+        <View style={styles.card}>
+          <Text style={styles.cardEyebrow}>Do this next</Text>
+          <Text style={styles.cardTitle}>{nextAction.title}</Text>
+          <Text style={styles.cardBody}>{nextActionReason}</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+            {nextAction.requiredDocumentType || overdueItems.includes(nextAction) ? (
+              <Pressable
+                onPress={() => navigation.navigate('UploadDocument', { requirementId: nextAction.id })}
+                style={styles.ctaPrimary}
+              >
+                <Text style={styles.ctaPrimaryText}>Upload proof</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() =>
+                  updateRequirement(nextAction.id, { status: 'Complete', lastCompletedDate: new Date().toISOString() })
+                }
+                style={styles.ctaPrimary}
+              >
+                <Text style={styles.ctaPrimaryText}>I have this</Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => navigation.navigate('RequirementDetail', { requirementId: nextAction.id })}
+              style={styles.ctaSecondary}
+            >
+              <Text style={styles.ctaSecondaryText}>Details</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       <ComplianceScoreCard
         breakdown={breakdown}
         subtitle={selectedTruck ? `${selectedTruck.name} readiness` : 'Company-wide readiness'}
       />
 
       <View style={styles.actionGrid}>
-        <ActionCard icon="cloud-upload-outline" label="Add Document" onPress={() => navigation.navigate('Documents')} />
-        <ActionCard icon="calendar-outline" label="Schedule Appointment" onPress={() => navigation.navigate('Calendar')} />
-        <ActionCard icon="briefcase-outline" label="Generate Packet" onPress={() => navigation.navigate('Events')} />
-        <ActionCard icon="add-circle-outline" label="Add Truck" onPress={() => navigation.navigate('ManageTrucks')} />
+        <ActionCard icon="cloud-upload-outline" label="Add Document" onPress={() => navigation.navigate('UploadDocument')} />
+        <ActionCard icon="calendar-outline" label="Schedule Appointment" onPress={() => navigation.navigate('EditAppointment')} />
+        <ActionCard icon="briefcase-outline" label="Readiness Packet" onPress={() => navigation.navigate('Packet')} />
+        <ActionCard icon="flag-outline" label="Add Event" onPress={() => navigation.navigate('EditEvent')} />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardEyebrow}>Next Best Action</Text>
-        <Text style={styles.cardTitle}>{nextActionCard.title}</Text>
-        <Text style={styles.cardBody}>{nextActionCard.notes}</Text>
-        <Text style={styles.cardMeta}>Target date: {formatDate(nextActionCard.nextActionDate ?? nextActionCard.dueDate)}</Text>
-      </View>
 
-      {selectedTruckId === 'all' && highestRisk.truck ? (
+      {selectedTruckId === 'all' && data.trucks.filter((truck) => truck.active).length > 1 && highestRisk.truck && highestRisk.score < 100 ? (
         <Pressable
           onPress={() => setSelectedTruckId(highestRisk.truck!.id)}
           style={styles.card}
         >
           <Text style={styles.cardEyebrow}>Highest-risk truck</Text>
           <Text style={styles.cardTitle}>{highestRisk.truck.name}</Text>
-          <Text style={styles.cardBody}>
-            Fire and event readiness are dragging this truck below the rest of the fleet. Tap to isolate its checklist.
-          </Text>
+          <Text style={styles.cardBody}>This truck has the most open items. Tap to see only its checklist.</Text>
           <Text style={styles.cardMeta}>Current score: {highestRisk.score}</Text>
         </Pressable>
       ) : null}
 
       <SectionHeader title="Expiring Soon" caption="Renewals and certificates closing in." />
+      {expiringSoon.length ? null : (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyText}>Nothing expires in the next 30 days.</Text>
+        </View>
+      )}
       {expiringSoon.map((requirement) => (
         <RequirementRow
           key={requirement.id}
@@ -102,7 +136,12 @@ export function DashboardScreen() {
         />
       ))}
 
-      <SectionHeader title="Missing Requirements" caption="Items blocking approval or event readiness." />
+      <SectionHeader
+        title="Missing Requirements"
+        caption="Items blocking approval or event readiness."
+        actionLabel="See all"
+        onPressAction={() => navigation.navigate('Checklist')}
+      />
       {missingItems.map((requirement) => (
         <RequirementRow
           key={requirement.id}
@@ -139,13 +178,13 @@ export function DashboardScreen() {
       ))}
 
       <Pressable
-        onPress={() => Alert.alert('Packet Generator', 'Packet generation is scaffolded here and ready for PDF export later.')}
+        onPress={() => navigation.navigate('Packet')}
         style={styles.card}
       >
         <Text style={styles.cardEyebrow}>Packet Generator</Text>
-        <Text style={styles.cardTitle}>Fire Inspection Packet</Text>
+        <Text style={styles.cardTitle}>Inspection Readiness Packet</Text>
         <Text style={styles.cardBody}>
-          Combine the business license, health permit, fire certificate, tag photos, insurance COI, truck photo, and setup notes into one review packet.
+          Every permit, certificate and tag on file in one printable list, ready to show an inspector.
         </Text>
       </Pressable>
     </Screen>
@@ -178,6 +217,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
   },
+  ctaPrimary: { flex: 1, backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  ctaPrimaryText: { color: colors.textPrimary, fontWeight: '800' },
+  ctaSecondary: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  ctaSecondaryText: { color: colors.textPrimary, fontWeight: '700' },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,

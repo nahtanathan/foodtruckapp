@@ -1,4 +1,3 @@
-import { Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { TruckForm } from '../../components/forms/TruckForm';
 import { NavHeader } from '../../components/ui/NavHeader';
@@ -8,7 +7,7 @@ import { useAppState } from '../../core/AppProvider';
 export function EditTruckScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { data } = useAppState();
+  const { data, saveTruck } = useAppState();
 
   const truck = data.trucks.find((item) => item.id === route.params?.truckId);
 
@@ -25,7 +24,7 @@ export function EditTruckScreen() {
       <TruckForm
         initialTruck={truck}
         onSave={(values) => {
-          Alert.alert('Truck Saved', `${values.name ?? 'Truck'} has been staged in the UI shell. Persist this next with Supabase.`);
+          saveTruck(values, truck?.id);
           navigation.goBack();
         }}
       />

@@ -11,9 +11,14 @@ export function ContactsScreen() {
 
   return (
     <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Agency, organizer, and vendor contacts" title="Contacts" />}>
-      <SectionHeader title="Directory" caption="Health departments, fire marshals, cities, commissary, and organizers." />
+      <SectionHeader
+        title="Directory"
+        caption="Health departments, fire marshals, cities, commissary, and organizers."
+        actionLabel="Add contact"
+        onPressAction={() => navigation.navigate('EditContact')}
+      />
       {scopedContacts.map((contact) => (
-        <ContactRow key={contact.id} contact={contact} />
+        <ContactRow key={contact.id} contact={contact} onEdit={() => navigation.navigate('EditContact', { contactId: contact.id })} />
       ))}
     </Screen>
   );

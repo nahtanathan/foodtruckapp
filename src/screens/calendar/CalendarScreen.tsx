@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AppointmentRow } from '../../components/lists/AppointmentRow';
@@ -16,8 +16,15 @@ export function CalendarScreen() {
   const navigation = useNavigation<any>();
   const { data, scopedAppointments, scopedEvents, scopedRequirements, selectedTruckId, setSelectedTruckId } = useAppState();
 
-  const anchor = new Date('2026-05-05T12:00:00-05:00');
-  const monthCells = getMonthGrid(anchor);
+  const today = new Date();
+  const [anchor, setAnchor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const monthCells = useMemo(() => getMonthGrid(anchor), [anchor]);
+  const shiftMonth = (delta: number) => setAnchor((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
+  const isToday = (cellDate?: Date) =>
+    Boolean(cellDate) &&
+    cellDate!.getFullYear() === today.getFullYear() &&
+    cellDate!.getMonth() === today.getMonth() &&
+    cellDate!.getDate() === today.getDate();
 
   const itemDots = useMemo(() => {
     const map = new Map<string, CalendarDot[]>();
@@ -43,6 +50,7 @@ export function CalendarScreen() {
 
   const upcomingDeadlines = [...scopedRequirements]
     .filter((requirement) => requirement.dueDate || requirement.expirationDate)
+    .filter((requirement) => requirement.status !== 'Not Applicable')
     .sort((left, right) => new Date(left.dueDate ?? left.expirationDate ?? '').getTime() - new Date(right.dueDate ?? right.expirationDate ?? '').getTime())
     .slice(0, 4);
 
@@ -50,7 +58,7 @@ export function CalendarScreen() {
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Calendar</Text>
-        <Text style={styles.subtitle}>See deadlines, inspections, events, and overdue items in one mobile-first timeline.</Text>
+        <Text style={styles.subtitle}>Deadlines, inspections and events at a glance.</Text>
         <TruckSwitcher
           onSelect={setSelectedTruckId}
           selectedTruckId={selectedTruckId}
@@ -59,7 +67,17 @@ export function CalendarScreen() {
       </View>
 
       <View style={styles.calendarCard}>
-        <Text style={styles.calendarTitle}>May 2026</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable accessibilityLabel="Previous month" accessibilityRole="button" hitSlop={12} onPress={() => shiftMonth(-1)}>
+            <Text style={styles.calendarTitle}>‹</Text>
+          </Pressable>
+          <Text style={styles.calendarTitle}>
+            {new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(anchor)}
+          </Text>
+          <Pressable accessibilityLabel="Next month" accessibilityRole="button" hitSlop={12} onPress={() => shiftMonth(1)}>
+            <Text style={styles.calendarTitle}>›</Text>
+          </Pressable>
+        </View>
         <View style={styles.weekdays}>
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
             <Text key={day} style={styles.weekdayText}>
@@ -72,11 +90,13 @@ export function CalendarScreen() {
             const dots = itemDots.get(cell.key) ?? [];
             return (
               <View key={cell.key} style={styles.cell}>
-                <Text style={[styles.cellText, cell.dayNumber === 5 && styles.todayText]}>{cell.dayNumber ?? ''}</Text>
+                <View style={styles.cellInner}>
+                <Text style={[styles.cellText, isToday(cell.date) && styles.todayText]}>{cell.dayNumber ?? ''}</Text>
                 <View style={styles.dotRow}>
                   {dots.map((dot) => (
                     <View key={dot.key} style={[styles.dot, { backgroundColor: dot.color }]} />
                   ))}
+                </View>
                 </View>
               </View>
             );
@@ -96,7 +116,12 @@ export function CalendarScreen() {
         </Pressable>
       ))}
 
-      <SectionHeader title="Appointments" caption="Inspection visits and confirmed agency meetings." />
+      <SectionHeader
+        title="Appointments"
+        caption="Inspection visits and confirmed agency meetings."
+        actionLabel="Schedule"
+        onPressAction={() => navigation.navigate('EditAppointment')}
+      />
       {scopedAppointments.map((appointment) => (
         <AppointmentRow
           key={appointment.id}
@@ -106,7 +131,12 @@ export function CalendarScreen() {
         />
       ))}
 
-      <SectionHeader title="Events" caption="Purple dots indicate event days." />
+      <SectionHeader
+        title="Events"
+        caption="Purple dots indicate event days."
+        actionLabel="Add event"
+        onPressAction={() => navigation.navigate('EditEvent')}
+      />
       {scopedEvents.map((event) => (
         <EventRow key={event.id} event={event} onPress={() => navigation.navigate('EventDetail', { eventId: event.id })} />
       ))}
@@ -146,7 +176,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   weekdayText: {
-    width: '14%',
+    width: '14.2857%',
     color: colors.textMuted,
     textAlign: 'center',
     fontSize: 12,
@@ -155,10 +185,13 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    rowGap: 6,
   },
   cell: {
-    width: '13.2%',
+    width: '14.2857%',
+    paddingHorizontal: 2,
+  },
+  cellInner: {
     minHeight: 58,
     backgroundColor: colors.backgroundElevated,
     borderRadius: 16,

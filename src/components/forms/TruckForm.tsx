@@ -56,6 +56,7 @@ function Field({ label, multiline, onChangeText, value }: FieldProps) {
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         multiline={multiline}
         onChangeText={onChangeText}
         placeholderTextColor={colors.textMuted}
@@ -109,7 +110,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   button: {
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 16,
     alignItems: 'center',

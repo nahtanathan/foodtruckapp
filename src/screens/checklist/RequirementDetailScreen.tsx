@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -11,7 +13,8 @@ import { formatDate } from '../../lib/dates';
 export function RequirementDetailScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { data } = useAppState();
+  const { data, updateRequirement } = useAppState();
+  const [expiration, setExpiration] = useState('');
 
   const requirement = data.requirements.find((item) => item.id === route.params.requirementId);
 
@@ -24,7 +27,10 @@ export function RequirementDetailScreen() {
   }
 
   const relatedDocuments = data.documents.filter(
-    (document) => document.requirementId === requirement.id || document.documentType === requirement.requiredDocumentType,
+    (document) =>
+      document.isCurrent &&
+      (document.requirementId === requirement.id ||
+        (!document.requirementId && document.documentType === requirement.requiredDocumentType && document.truckId === requirement.truckId)),
   );
   const relatedAppointments = data.appointments.filter((appointment) => appointment.requirementId === requirement.id);
   const truck = data.trucks.find((item) => item.id === requirement.truckId);
@@ -34,6 +40,77 @@ export function RequirementDetailScreen() {
       <View style={styles.summary}>
         <StatusBadge status={requirement.status} />
         <Text style={styles.summaryText}>{requirement.description}</Text>
+      </View>
+
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
+          style={[styles.actionButton, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+        >
+          <Text style={styles.actionText}>Upload Proof</Text>
+        </Pressable>
+        <Pressable
+          onPress={() =>
+            updateRequirement(requirement.id, {
+                  status: 'Complete',
+                  lastCompletedDate: new Date().toISOString(),
+                  ...(requirement.renewalIntervalDays && !requirement.expirationDate
+                    ? {
+                        expirationDate: new Date(
+                          `${addDaysText(todayText(), requirement.renewalIntervalDays)}T12:00:00`,
+                        ).toISOString(),
+                      }
+                    : {}),
+                })
+          }
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Mark Complete</Text>
+        </Pressable>
+        <Pressable
+          onPress={() =>
+            updateRequirement(requirement.id, { status: 'Not Applicable' })
+          }
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Mark Not Applicable</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('EditAppointment', { requirementId: requirement.id })}
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Schedule Appointment</Text>
+        </Pressable>
+        <Pressable onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })} style={styles.actionButton}>
+          <Text style={styles.actionText}>Mark In Progress</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Expiration date</Text>
+        <DateField
+          label={requirement.expirationDate ? `Currently ${formatDate(requirement.expirationDate)}` : 'Not set yet'}
+          onChange={setExpiration}
+          value={expiration}
+        />
+        <Pressable
+          onPress={() => {
+            const parsed = new Date(`${expiration.trim()}T12:00:00`);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(expiration.trim()) || Number.isNaN(parsed.getTime())) {
+              Alert.alert('Check the date', 'Use the format YYYY-MM-DD, for example 2027-03-15.');
+              return;
+            }
+            const daysLeft = (parsed.getTime() - Date.now()) / 86400000;
+            updateRequirement(requirement.id, {
+              expirationDate: parsed.toISOString(),
+              status: daysLeft < 0 ? 'Expired' : daysLeft <= 30 ? 'Expiring Soon' : 'Valid',
+            });
+            setExpiration('');
+          }}
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Save expiration date</Text>
+        </Pressable>
       </View>
 
       <DetailCard
@@ -53,6 +130,7 @@ export function RequirementDetailScreen() {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Linked documents</Text>
+        {relatedDocuments.length ? null : <Text style={styles.emptyText}>Nothing uploaded yet.</Text>}
         {relatedDocuments.map((document) => (
           <Pressable
             key={document.id}
@@ -81,19 +159,6 @@ export function RequirementDetailScreen() {
         ) : (
           <Text style={styles.emptyText}>No appointment is linked yet.</Text>
         )}
-      </View>
-
-      <View style={styles.actions}>
-        {[
-          'Mark Complete',
-          'Mark Not Applicable',
-          'Upload Proof',
-          'Schedule Appointment',
-        ].map((action) => (
-          <Pressable key={action} onPress={() => Alert.alert(action, 'This action is scaffolded for the next data-write phase.')} style={styles.actionButton}>
-            <Text style={styles.actionText}>{action}</Text>
-          </Pressable>
-        ))}
       </View>
 
       <Disclaimer />
@@ -176,6 +241,16 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 14,
   },
+  dateInput: {
+    backgroundColor: colors.backgroundElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.textPrimary,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 16,
+    fontSize: 15,
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -184,7 +259,7 @@ const styles = StyleSheet.create({
   actionButton: {
     flex: 1,
     minWidth: '47%',
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 14,
     alignItems: 'center',

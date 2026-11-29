@@ -12,14 +12,14 @@ export function EventsScreen() {
   const { scopedEvents } = useAppState();
 
   return (
-    <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Future-ready event workflows" title="Events" />}>
+    <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Festivals, markets and bookings" title="Events" />}>
       <View style={styles.heroCard}>
         <Text style={styles.heroTitle}>Vendor packets and event checklists</Text>
         <Text style={styles.heroBody}>
-          Events are modeled as first-class records so packet generation, insurance COIs, and truck assignments can scale later.
+          Track each event's permits, insurance certificate and setup details, then print a readiness packet for the organizer.
         </Text>
-        <Pressable onPress={() => Alert.alert('Packet summary', 'PDF export can plug into this screen next without changing the data model.')} style={styles.heroButton}>
-          <Text style={styles.heroButtonText}>Mock Packet Summary</Text>
+        <Pressable onPress={() => navigation.navigate('EditEvent')} style={styles.heroButton}>
+          <Text style={styles.heroButtonText}>Add Event</Text>
         </Pressable>
       </View>
 
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   },
   heroButton: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
