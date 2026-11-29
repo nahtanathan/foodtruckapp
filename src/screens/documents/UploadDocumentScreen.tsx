@@ -11,7 +11,7 @@ import { useAppState } from '../../core/AppProvider';
 import { PickedFile, pickFile, takePhoto, uploadFile } from '../../lib/documents/storage';
 import { canReadDocuments, canScanWithCamera, readDocumentText, readScannedPages, scanWithCamera } from '../../lib/scan';
 import { parseScan } from '../../lib/scan/parse';
-import { isDone, needsExpirationDate, sortByPriority } from '../../lib/compliance';
+import { needsCopy, sortByPriority } from '../../lib/compliance';
 import { newId } from '../../lib/workspace/createWorkspace';
 import { DocumentType } from '../../types/models';
 
@@ -219,13 +219,7 @@ export function UploadDocumentScreen() {
 
   if (savedTitle) {
     const next = sortByPriority(
-      data.requirements.filter(
-        (item) =>
-          item.requiredDocumentType &&
-          item.status !== 'Not Applicable' &&
-          (!isDone(item) || needsExpirationDate(item)) &&
-          !data.documents.some((document) => document.isCurrent && document.requirementId === item.id),
-      ),
+      data.requirements.filter((item) => needsCopy(item, data.documents)),
     )[0];
     return (
       <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Saved" title="Upload Document" />}>

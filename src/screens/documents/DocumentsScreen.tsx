@@ -8,7 +8,7 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { TruckSwitcher } from '../../components/ui/TruckSwitcher';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { getDocumentStatus, isDone, needsExpirationDate, sortByPriority } from '../../lib/compliance';
+import { getDocumentStatus, isDone, needsCopy, sortByPriority } from '../../lib/compliance';
 
 const filters = ['All', 'Valid', 'Expiring Soon', 'Missing', 'Expired', 'Photos', 'PDFs'] as const;
 
@@ -43,12 +43,8 @@ export function DocumentsScreen() {
   );
 
   // Paperwork still to get: not done yet, or marked done without a copy on file.
-  const missingDocPlaceholders = sortByPriority(
-    scopedRequirements
-      .filter((requirement) => requirement.requiredDocumentType && requirement.status !== 'Not Applicable')
-      .filter((requirement) => !isDone(requirement) || needsExpirationDate(requirement))
-      .filter((requirement) => !scopedDocuments.some((document) => document.isCurrent && document.requirementId === requirement.id)),
-  );
+  const missingDocPlaceholders = sortByPriority(scopedRequirements.filter((requirement) => needsCopy(requirement, scopedDocuments)));
+
   return (
     <Screen>
       <View style={styles.hero}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../../constants/colors';
 import { Truck } from '../../types/models';
 
@@ -18,27 +18,17 @@ export function TruckForm({ initialTruck, onSave }: TruckFormProps) {
 
   return (
     <View style={styles.form}>
-      <Field label="Truck Name" value={name} onChangeText={setName} />
-      <Field label="Unit Number" value={unitNumber} onChangeText={setUnitNumber} />
-      <Field label="VIN" value={vin} onChangeText={setVin} />
-      <Field label="License Plate" value={licensePlate} onChangeText={setLicensePlate} />
-      <Field label="Notes" multiline value={notes} onChangeText={setNotes} />
-
-      <View style={styles.toggleRow}>
-        <Text style={styles.toggleLabel}>Active Truck</Text>
-        <Switch
-          onValueChange={setActive}
-          thumbColor={colors.textPrimary}
-          trackColor={{ false: colors.border, true: colors.success }}
-          value={active}
-        />
-      </View>
+      <Field label="Name (what you call it)" value={name} onChangeText={setName} />
+      <Field label="Unit number (optional)" value={unitNumber} onChangeText={setUnitNumber} />
+      <Field label="VIN (optional, helps match scanned permits)" value={vin} onChangeText={setVin} />
+      <Field label="License plate (optional)" value={licensePlate} onChangeText={setLicensePlate} />
+      <Field label="Notes (optional)" multiline value={notes} onChangeText={setNotes} />
 
       <Pressable
         onPress={() => onSave({ name, unitNumber, vin, licensePlate, notes, active })}
         style={styles.button}
       >
-        <Text style={styles.buttonText}>Save Truck Profile</Text>
+        <Text style={styles.buttonText}>Save truck</Text>
       </Pressable>
     </View>
   );

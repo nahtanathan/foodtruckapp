@@ -1,5 +1,5 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { useState } from 'react';
 import {
   ErrorText,
@@ -46,6 +46,10 @@ export function EditEventScreen() {
   const [powerWater, setPowerWater] = useState(existing?.powerWaterRules ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
+  const activeTrucks = data.trucks.filter((truck) => truck.active);
+  const [showMore, setShowMore] = useState(
+    !!existing && !!(existing.setupTime || existing.arrivalInstructions || existing.powerWaterRules || existing.notes || existing.endTime !== existing.startTime),
+  );
 
   const save = () => {
     const start = parseDateTime(date, time);
@@ -80,7 +84,8 @@ export function EditEventScreen() {
       deadlines: existing?.deadlines ?? [],
     };
     saveRecord('events', record);
-    navigation.goBack();
+    if (existing) navigation.goBack();
+    else navigation.replace('EventDetail', { eventId: record.id });
   };
 
   const toggle = (label: string, value: boolean, onChange: (value: boolean) => void) => (
@@ -102,15 +107,11 @@ export function EditEventScreen() {
       }
     >
       <Field label="Event name" onChangeText={setName} value={name} />
-      <Field label="Location" onChangeText={setLocation} value={location} />
-      <DateField label="Start date" onChange={setDate} value={date} />
-      <DateField label="Start time" mode="time" onChange={setTime} value={time} />
-      <DateField label="End date (optional)" onChange={setEndDate} value={endDate} />
-      <DateField label="End time (optional)" mode="time" onChange={setEndTime} value={endTime} />
-      <Group label="Trucks working it">
-        {data.trucks
-          .filter((truck) => truck.active)
-          .map((truck) => (
+      <DateField label="Date" onChange={setDate} value={date} />
+      <Field label="Where" onChangeText={setLocation} placeholder="Railroad Park, Birmingham" value={location} />
+      {activeTrucks.length > 1 ? (
+        <Group label="Trucks working it">
+          {activeTrucks.map((truck) => (
             <FilterChip
               key={truck.id}
               active={truckIds.includes(truck.id)}
@@ -122,19 +123,36 @@ export function EditEventScreen() {
               }
             />
           ))}
-      </Group>
-      <Group label="Status">
-        {statuses.map((item) => (
-          <FilterChip key={item} active={status === item} label={item} onPress={() => setStatus(item)} />
-        ))}
-      </Group>
-      {toggle('Organizer needs our insurance certificate', coi, setCoi)}
-      {toggle('Needs a temporary event food permit', tempPermit, setTempPermit)}
+        </Group>
+      ) : null}
+      <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: '700' }}>What does the organizer need?</Text>
+      {toggle('Our insurance certificate (COI)', coi, setCoi)}
+      {toggle('A temporary event food permit', tempPermit, setTempPermit)}
       {toggle('Fire marshal inspects on site', fireInspection, setFireInspection)}
-      <Field label="Setup time" onChangeText={setSetupTime} placeholder="Load in by 8:00 AM" value={setupTime} />
-      <Field label="Arrival instructions" multiline onChangeText={setArrival} value={arrival} />
-      <Field label="Power and water rules" multiline onChangeText={setPowerWater} value={powerWater} />
-      <Field label="Notes" multiline onChangeText={setNotes} value={notes} />
+
+      <Pressable accessibilityRole="button" onPress={() => setShowMore((value) => !value)} style={{ paddingVertical: 6 }}>
+        <Text style={{ color: colors.info, fontSize: 15, fontWeight: '700' }}>
+          {showMore ? 'Hide details ▴' : 'More details: times, load-in, power, notes ▾'}
+        </Text>
+      </Pressable>
+      {showMore ? (
+        <>
+          <DateField label="Start time" mode="time" onChange={setTime} value={time} />
+          <DateField label="End date (if more than one day)" onChange={setEndDate} value={endDate} />
+          <DateField label="End time" mode="time" onChange={setEndTime} value={endTime} />
+          <Field label="Load-in / setup time" onChangeText={setSetupTime} placeholder="Load in by 8:00 AM" value={setupTime} />
+          <Field label="Arrival instructions" multiline onChangeText={setArrival} value={arrival} />
+          <Field label="Power and water" multiline onChangeText={setPowerWater} value={powerWater} />
+          <Field label="Notes" multiline onChangeText={setNotes} value={notes} />
+          {existing ? (
+            <Group label="Status">
+              {statuses.map((item) => (
+                <FilterChip key={item} active={status === item} label={item} onPress={() => setStatus(item)} />
+              ))}
+            </Group>
+          ) : null}
+        </>
+      ) : null}
       <ErrorText message={error} />
       <PrimaryButton label="Save event" onPress={save} />
       {existing ? (

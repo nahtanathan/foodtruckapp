@@ -14,6 +14,7 @@ export type RootStackParamList = {
   EventDetail: { eventId: string };
   Contacts: undefined;
   ManageTrucks: undefined;
+  EditBusiness: undefined;
   EditTruck: { truckId?: string };
 };
 

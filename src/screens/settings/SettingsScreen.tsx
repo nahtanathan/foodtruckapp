@@ -32,13 +32,17 @@ export function SettingsScreen() {
         <Text style={styles.meta}>{data.user.phone}</Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Business profile</Text>
-        <Text style={styles.value}>{data.business.legalName}</Text>
-        <Text style={styles.meta}>{data.business.address}</Text>
-        <Text style={styles.meta}>Plan: {data.business.planTier}</Text>
-        <Text style={styles.meta}>Quiet hours: {data.business.quietHours}</Text>
-      </View>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditBusiness')} style={styles.card}>
+        <Text style={styles.sectionTitle}>Your business</Text>
+        <Text style={styles.value}>{data.business.name}</Text>
+        <Text style={styles.meta}>
+          {data.jurisdictions
+            .filter((item) => data.businessJurisdictionIds.includes(item.id) && item.id !== 'jur_1')
+            .map((item) => item.name.replace(', AL', ''))
+            .join(', ')}
+        </Text>
+        <Text style={[styles.meta, { color: colors.info, fontWeight: '700' }]}>Edit details or where you operate</Text>
+      </Pressable>
 
       <SectionHeader title="Management" caption="Trucks, contacts, events and paperwork." />
       <SettingsLink label="Manage Trucks" onPress={() => navigation.navigate('ManageTrucks')} />
