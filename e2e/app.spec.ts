@@ -59,7 +59,7 @@ test('schedule an appointment', async ({ page }) => {
 test('add an event and open its packet', async ({ page }) => {
   await tap(page, 'Add Event', true);
   await fill(page, 'Event name', 'Pelham Christmas Market');
-  await page.getByLabel('Start date', { exact: true }).filter({ visible: true }).fill(isoDaysFromNow(14));
+  await page.getByLabel('Date', { exact: true }).filter({ visible: true }).fill(isoDaysFromNow(14));
   await tap(page, 'Save event');
   await expect(page.getByText('Event saved').filter({ visible: true })).toBeVisible();
 });
@@ -82,4 +82,20 @@ test('upload screen opens from a checklist item', async ({ page }) => {
   await tap(page, 'Upload proof', true);
   await expect(page.getByText('Upload Document').filter({ visible: true })).toBeVisible();
   await expect(page.getByLabel('Expiration date').filter({ visible: true })).toBeVisible();
+});
+
+test('adding a city adds its permits', async ({ page }) => {
+  await tap(page, 'Settings', true);
+  await tap(page, 'Edit details or where you operate');
+  await tap(page, 'Alabaster, AL', true);
+  await tap(page, 'Save', true);
+  await expect(page.getByText(/Added \d+ items? for the new area|Service area updated/).filter({ visible: true })).toBeVisible();
+});
+
+test('event shows what the organizer needs', async ({ page }) => {
+  await tap(page, 'Add Event', true);
+  await fill(page, 'Event name', 'Saturday Market');
+  await page.getByLabel('Date', { exact: true }).filter({ visible: true }).fill(isoDaysFromNow(10));
+  await tap(page, 'Save event');
+  await expect(page.getByText(/What the organizer needs|Ready for this event/).filter({ visible: true })).toBeVisible();
 });

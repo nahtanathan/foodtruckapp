@@ -23,6 +23,7 @@ import { ContactsScreen } from '../screens/contacts/ContactsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { ManageTrucksScreen } from '../screens/trucks/ManageTrucksScreen';
 import { EditTruckScreen } from '../screens/trucks/EditTruckScreen';
+import { EditBusinessScreen } from '../screens/settings/EditBusinessScreen';
 import { QuickStartScreen } from '../screens/onboarding/QuickStartScreen';
 import { OnboardingScreen } from '../screens/onboarding/OnboardingScreen';
 import { colors } from '../constants/colors';
@@ -117,6 +118,7 @@ export function RootNavigator() {
         <Stack.Screen name="EventDetail" component={EventDetailScreen} />
         <Stack.Screen name="Contacts" component={ContactsScreen} />
         <Stack.Screen name="ManageTrucks" component={ManageTrucksScreen} />
+        <Stack.Screen name="EditBusiness" component={EditBusinessScreen} />
         <Stack.Screen name="EditTruck" component={EditTruckScreen} />
         <Stack.Screen name="EditAppointment" component={EditAppointmentScreen} />
         <Stack.Screen name="EditEvent" component={EditEventScreen} />

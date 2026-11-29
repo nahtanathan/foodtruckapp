@@ -227,3 +227,10 @@ export function needsExpirationDate(requirement: Requirement) {
     !requirement.expirationDate
   );
 }
+
+/** Needs a document on file: not done yet, or marked done without a copy saved against it. */
+export function needsCopy(requirement: Requirement, documents: DocumentRecord[]) {
+  if (!requirement.requiredDocumentType || requirement.status === 'Not Applicable') return false;
+  const hasCopy = documents.some((document) => document.isCurrent && document.requirementId === requirement.id);
+  return !hasCopy && (!isDone(requirement) || requirement.status === 'Complete' || needsExpirationDate(requirement));
+}

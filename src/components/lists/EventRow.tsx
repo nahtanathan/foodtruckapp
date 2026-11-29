@@ -23,7 +23,7 @@ export function EventRow({ event, onPress }: EventRowProps) {
         <Text style={styles.meta}>{event.assignedTruckIds.length} truck assigned</Text>
       </View>
       <View style={styles.trailing}>
-        <StatusBadge status={eventStatus} />
+        <StatusBadge label={event.status} status={eventStatus} />
       </View>
     </Pressable>
   );

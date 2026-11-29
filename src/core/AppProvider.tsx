@@ -41,6 +41,7 @@ type AppContextValue = {
   finishOnboarding: (input: Omit<OnboardingInput, 'userId' | 'email'>) => Promise<void>;
   saveTruck: (values: Partial<Truck>, truckId?: string) => void;
   updateBusiness: (patch: Partial<AppSeed['business']>) => void;
+  updateServiceArea: (jurisdictionIds: string[]) => void;
   updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
   markHave: (requirementIds: string[]) => void;
   justOnboarded: boolean;
@@ -64,6 +65,8 @@ type AppContextValue = {
 const AppContext = createContext<AppContextValue | null>(null);
 
 // The sample data was written around May 5, 2026. Shift every date so the demo always looks current.
+const isDoneStatus = (status: string) => status === 'Valid' || status === 'Complete';
+
 const SAMPLE_ANCHOR = new Date('2026-05-05T12:00:00Z').getTime();
 function currentSampleData(): AppSeed {
   const offset = Date.now() - SAMPLE_ANCHOR;
@@ -315,6 +318,49 @@ export function AppProvider({ children }: PropsWithChildren) {
     [update],
   );
 
+  // Adding a city or county pulls in its permits for every truck; removing one marks its items not applicable.
+  const updateServiceArea = useCallback(
+    (jurisdictionIds: string[]) => {
+      update((current) => {
+        const before = current.businessJurisdictionIds;
+        const added = jurisdictionIds.filter((id) => !before.includes(id));
+        const removed = before.filter((id) => !jurisdictionIds.includes(id));
+        const truckIds = current.trucks.filter((truck) => truck.active).map((truck) => truck.id);
+        const key = (item: Requirement) => `${item.title}|${item.truckId ?? ''}`;
+        const existing = new Set(current.requirements.map(key));
+        const fresh = added.length
+          ? buildStarterRequirements(current.business.id, truckIds, jurisdictionIds, current.questionnaire).filter(
+              (item) => !existing.has(key(item)),
+            )
+          : [];
+        const now = new Date().toISOString();
+        toast(
+          fresh.length
+            ? `Added ${fresh.length} item${fresh.length === 1 ? '' : 's'} for the new area`
+            : removed.length
+              ? 'Service area updated'
+              : 'Saved',
+        );
+        return {
+          ...current,
+          businessJurisdictionIds: jurisdictionIds,
+          truckJurisdictionIds: Object.fromEntries(truckIds.map((id) => [id, jurisdictionIds])),
+          requirements: [
+            ...current.requirements.map((item) =>
+              item.jurisdictionId && removed.includes(item.jurisdictionId) && !isDoneStatus(item.status)
+                ? { ...item, status: 'Not Applicable' as const, updatedAt: now }
+                : item.jurisdictionId && added.includes(item.jurisdictionId) && item.status === 'Not Applicable'
+                  ? { ...item, status: 'Missing' as const, updatedAt: now }
+                  : item,
+            ),
+            ...fresh,
+          ],
+        };
+      });
+    },
+    [toast, update],
+  );
+
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut();
   }, []);
@@ -374,6 +420,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       saveTruck,
       updateBusiness,
       updateRequirement,
+      updateServiceArea,
       markHave,
       justOnboarded,
       clearJustOnboarded: () => setJustOnboarded(false),
@@ -392,7 +439,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, markHave, justOnboarded],
+    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, updateServiceArea, markHave, justOnboarded],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
