@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Playwright
+e2e-dist/
+test-results/
+playwright-report/

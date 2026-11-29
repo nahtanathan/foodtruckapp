@@ -13,7 +13,7 @@ import { formatDate } from '../../lib/dates';
 export function RequirementDetailScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { data, isDemo, updateRequirement } = useAppState();
+  const { data, updateRequirement } = useAppState();
   const [expiration, setExpiration] = useState('');
 
   const requirement = data.requirements.find((item) => item.id === route.params.requirementId);
@@ -45,15 +45,13 @@ export function RequirementDetailScreen() {
       <View style={styles.actions}>
         <Pressable
           onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
-          style={[styles.actionButton, { backgroundColor: colors.info, borderColor: colors.info }]}
+          style={[styles.actionButton, { backgroundColor: colors.primary, borderColor: colors.primary }]}
         >
           <Text style={styles.actionText}>Upload Proof</Text>
         </Pressable>
         <Pressable
           onPress={() =>
-            isDemo
-              ? Alert.alert('Demo mode', 'Connect a database to save changes.')
-              : updateRequirement(requirement.id, {
+            updateRequirement(requirement.id, {
                   status: 'Complete',
                   lastCompletedDate: new Date().toISOString(),
                   ...(requirement.renewalIntervalDays && !requirement.expirationDate
@@ -71,9 +69,7 @@ export function RequirementDetailScreen() {
         </Pressable>
         <Pressable
           onPress={() =>
-            isDemo
-              ? Alert.alert('Demo mode', 'Connect a database to save changes.')
-              : updateRequirement(requirement.id, { status: 'Not Applicable' })
+            updateRequirement(requirement.id, { status: 'Not Applicable' })
           }
           style={styles.actionButton}
         >
@@ -263,7 +259,7 @@ const styles = StyleSheet.create({
   actionButton: {
     flex: 1,
     minWidth: '47%',
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 14,
     alignItems: 'center',

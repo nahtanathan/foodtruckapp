@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   },
   heroButton: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,

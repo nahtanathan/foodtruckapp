@@ -75,7 +75,7 @@ export function AppointmentDetailScreen() {
       ) : null}
       <Pressable
         onPress={() => navigation.navigate('EditAppointment', { appointmentId: appointment.id })}
-        style={{ backgroundColor: colors.info, borderRadius: 18, paddingVertical: 16, alignItems: 'center' }}
+        style={{ backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' }}
       >
         <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '800' }}>Update status or reschedule</Text>
       </Pressable>

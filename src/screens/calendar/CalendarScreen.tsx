@@ -68,13 +68,13 @@ export function CalendarScreen() {
 
       <View style={styles.calendarCard}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable hitSlop={12} onPress={() => shiftMonth(-1)}>
+          <Pressable accessibilityLabel="Previous month" accessibilityRole="button" hitSlop={12} onPress={() => shiftMonth(-1)}>
             <Text style={styles.calendarTitle}>‹</Text>
           </Pressable>
           <Text style={styles.calendarTitle}>
             {new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(anchor)}
           </Text>
-          <Pressable hitSlop={12} onPress={() => shiftMonth(1)}>
+          <Pressable accessibilityLabel="Next month" accessibilityRole="button" hitSlop={12} onPress={() => shiftMonth(1)}>
             <Text style={styles.calendarTitle}>›</Text>
           </Pressable>
         </View>

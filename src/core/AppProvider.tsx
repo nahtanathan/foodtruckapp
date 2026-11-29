@@ -2,6 +2,7 @@ import { Session } from '@supabase/supabase-js';
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mockData } from '../data/mockData';
 import { calculateComplianceScore } from '../lib/compliance';
+import { useToast } from '../components/ui/Toast';
 import { deleteAllFiles } from '../lib/documents/storage';
 import { cancelAllPhoneReminders, requestReminderPermission, syncPhoneReminders } from '../lib/notifications';
 import { supabase } from '../lib/supabase/client';
@@ -78,6 +79,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [selectedTruckId, setSelectedTruckId] = useState<TruckScope>('all');
   const dataRef = useRef<AppSeed>(data);
+  const toast = useToast();
 
   const loadWorkspace = useCallback(async (nextSession: Session | null) => {
     if (!supabase) return;
@@ -133,8 +135,9 @@ export function AppProvider({ children }: PropsWithChildren) {
         .from('workspaces')
         .upsert({ owner_id: session.user.id, data: next }, { onConflict: 'owner_id' });
       setSaveError(error ? error.message : null);
+      if (error) toast(`Couldn't save: ${error.message}`, 'error');
     },
-    [session],
+    [session, toast],
   );
 
   const update = useCallback(
@@ -167,6 +170,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     (values: Partial<Truck>, truckId?: string) => {
       update((current) => {
         if (truckId) {
+          toast(values.active === false ? 'Truck archived' : values.active === true && Object.keys(values).length === 1 ? 'Truck restored' : 'Truck saved');
           return {
             ...current,
             trucks: current.trucks.map((truck) => (truck.id === truckId ? { ...truck, ...values } : truck)),
@@ -177,6 +181,7 @@ export function AppProvider({ children }: PropsWithChildren) {
         const newRequirements = buildStarterRequirements(current.business.id, [truck.id], jurisdictionIds, current.questionnaire).filter(
           (requirement) => requirement.truckId,
         );
+        toast(`${truck.name} added with its own checklist`);
         return {
           ...current,
           trucks: [...current.trucks, truck],
@@ -190,6 +195,10 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const updateRequirement = useCallback(
     (requirementId: string, patch: Partial<Requirement>) => {
+      if (patch.status === 'Complete') toast('Marked complete');
+      else if (patch.status === 'Not Applicable') toast('Marked not applicable');
+      else if (patch.status === 'In Progress') toast('Marked in progress', 'info');
+      else if (patch.expirationDate) toast('Expiration date saved');
       update((current) => ({
         ...current,
         requirements: current.requirements.map((requirement) =>
@@ -204,6 +213,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const addDocument = useCallback(
     (document: DocumentRecord) => {
+      toast(document.requirementId ? 'Uploaded and checklist updated' : 'Document uploaded');
       update((current) => {
         const sameSlot = (item: DocumentRecord) =>
           item.isCurrent &&
@@ -241,6 +251,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const removeDocument = useCallback(
     (documentId: string) => {
+      toast('Document deleted', 'info');
       update((current) => ({ ...current, documents: current.documents.filter((item) => item.id !== documentId) }));
     },
     [update],
@@ -248,6 +259,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const saveRecord = useCallback(
     <K extends RecordKey>(key: K, record: RecordOf<K>) => {
+      toast(key === 'appointments' ? 'Appointment saved' : key === 'events' ? 'Event saved' : 'Contact saved');
       update((current) => {
         const list = current[key] as Array<RecordOf<K>>;
         const exists = list.some((item) => item.id === record.id);
@@ -262,6 +274,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const deleteRecord = useCallback(
     (key: RecordKey, id: string) => {
+      toast(key === 'appointments' ? 'Appointment deleted' : key === 'events' ? 'Event deleted' : 'Contact deleted', 'info');
       update((current) => ({
         ...current,
         [key]: (current[key] as Array<{ id: string }>).filter((item) => item.id !== id),

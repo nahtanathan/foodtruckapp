@@ -19,6 +19,8 @@ export function ContactRow({ contact, onEdit }: ContactRowProps) {
           </Text>
         </View>
         <Pressable
+          accessibilityLabel={`Call ${contact.organization || contact.name}`}
+          accessibilityRole="button"
           disabled={!contact.phone}
           onPress={() => Linking.openURL(`tel:${contact.phone.replace(/[^0-9+]/g, '')}`)}
           style={styles.iconWrap}

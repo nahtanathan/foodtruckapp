@@ -13,7 +13,7 @@ export function NavHeader({ onBack, subtitle, title }: NavHeaderProps) {
     <View style={styles.wrapper}>
       <View style={styles.row}>
         {onBack ? (
-          <Pressable onPress={onBack} style={styles.backButton}>
+          <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={onBack} style={styles.backButton}>
             <Ionicons color={colors.textPrimary} name="chevron-back" size={18} />
           </Pressable>
         ) : (

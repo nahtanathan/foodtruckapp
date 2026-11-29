@@ -151,6 +151,7 @@ function Field({ label, onChangeText, value }: { label: string; value: string; o
     <View style={{ gap: 6 }}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         onChangeText={onChangeText}
         placeholderTextColor={colors.textMuted}
         style={styles.input}
@@ -201,6 +202,6 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   toggleLabel: { color: colors.textPrimary, fontSize: 14, fontWeight: '600', flex: 1 },
   error: { color: colors.danger, fontSize: 13 },
-  primaryButton: { backgroundColor: colors.info, borderRadius: 20, paddingVertical: 18, alignItems: 'center' },
+  primaryButton: { backgroundColor: colors.primary, borderRadius: 20, paddingVertical: 18, alignItems: 'center' },
   primaryButtonText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
 });

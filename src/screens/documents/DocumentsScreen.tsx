@@ -74,6 +74,7 @@ export function DocumentsScreen() {
       </View>
 
       <TextInput
+        accessibilityLabel="Search documents"
         onChangeText={setQuery}
         placeholder="Search documents"
         placeholderTextColor={colors.textMuted}
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryButton: {
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 16,
     alignItems: 'center',

@@ -137,7 +137,7 @@ export function UploadDocumentScreen() {
       }
     >
       {Platform.OS !== 'web' ? (
-        <Pressable onPress={() => choose('camera')} style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.info }]}>
+        <Pressable onPress={() => choose('camera')} style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.primary }]}>
           <Text style={styles.pickTitle}>{file && file.name.startsWith('photo') ? 'Retake photo' : 'Take a photo'}</Text>
           <Text style={[styles.pickMeta, { color: colors.textPrimary }]}>Snap the permit, certificate or tag</Text>
         </Pressable>
@@ -203,6 +203,7 @@ function Field({
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         multiline={multiline}
         onChangeText={onChangeText}
         placeholderTextColor={colors.textMuted}
@@ -239,6 +240,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   error: { color: colors.danger, fontSize: 13 },
-  saveButton: { backgroundColor: colors.info, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
+  saveButton: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
   saveText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
 });

@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chipActive: {
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderColor: colors.info,
   },
   chipInactive: {

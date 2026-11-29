@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   primaryButton: {
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 16,
     alignItems: 'center',

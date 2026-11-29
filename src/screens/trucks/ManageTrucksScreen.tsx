@@ -62,7 +62,7 @@ export function ManageTrucksScreen() {
 
 const styles = StyleSheet.create({
   primaryButton: {
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 16,
     alignItems: 'center',

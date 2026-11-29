@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   actionButton: {
     flex: 1,
     minWidth: '47%',
-    backgroundColor: colors.info,
+    backgroundColor: colors.primary,
     borderRadius: 18,
     paddingVertical: 14,
     alignItems: 'center',

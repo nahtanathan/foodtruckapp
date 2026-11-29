@@ -23,6 +23,7 @@ export function DateField({ hint, label, mode = 'date', onChange, value }: Props
       {Platform.OS === 'web' ? (
         createElement('input', {
           type: mode,
+          'aria-label': label,
           value,
           onChange: (event: { target: { value: string } }) => onChange(event.target.value),
           style: webInputStyle,

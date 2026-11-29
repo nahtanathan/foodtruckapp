@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../constants/colors';
 import { AppProvider } from './AppProvider';
+import { ToastProvider } from '../components/ui/Toast';
 import { RootNavigator } from '../navigation/RootNavigator';
 
 export function AppShell() {
@@ -14,10 +15,12 @@ export function AppShell() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <AppProvider>
-            <StatusBar style="light" />
-            <RootNavigator />
-          </AppProvider>
+          <ToastProvider>
+            <AppProvider>
+              <StatusBar style="light" />
+              <RootNavigator />
+            </AppProvider>
+          </ToastProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

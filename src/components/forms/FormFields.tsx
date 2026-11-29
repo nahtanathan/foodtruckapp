@@ -19,6 +19,7 @@ export function Field({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         multiline={multiline}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -116,7 +117,7 @@ const styles = StyleSheet.create({
   },
   multiline: { minHeight: 80, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { backgroundColor: colors.info, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
+  button: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
   dangerButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: `${colors.danger}55` },
   buttonText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
   error: { color: colors.danger, fontSize: 13 },

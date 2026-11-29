@@ -74,6 +74,7 @@ export function AuthScreen() {
         </View>
 
         <TextInput
+          accessibilityLabel="Email"
           autoCapitalize="none"
           autoComplete="email"
           inputMode="email"
@@ -84,6 +85,7 @@ export function AuthScreen() {
           value={email}
         />
         <TextInput
+          accessibilityLabel="Password"
           autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
           onChangeText={setPassword}
           onSubmitEditing={submit}
@@ -150,6 +152,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   message: { fontSize: 13, lineHeight: 18 },
-  button: { backgroundColor: colors.info, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
+  button: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
   buttonText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
 });
