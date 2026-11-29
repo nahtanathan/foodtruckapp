@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
@@ -6,11 +7,16 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
+import { confirmAction } from '../../components/forms/FormFields';
+import { phoneRemindersSupported, requestReminderPermission } from '../../lib/notifications';
+
+const EMAIL_REMINDERS_LIVE = false;
 
 export function SettingsScreen() {
   const navigation = useNavigation<any>();
-  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError, updateBusiness } = useAppState();
+  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError, updateBusiness, deleteAccount } = useAppState();
   const remindersOn = data.business.emailRemindersEnabled !== false;
+  const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <Screen>
@@ -40,8 +46,32 @@ export function SettingsScreen() {
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
       <SettingsLink label="Readiness Packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
 
-      <SectionHeader title="Reminders" caption="Expiration alerts at 60, 30, 14, 7 and 1 day out." />
+      <SectionHeader title="Reminders" caption="Alerts 30, 14, 7 and 1 day before anything expires." />
       <View style={styles.card}>
+        {phoneRemindersSupported ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.value}>Phone notifications</Text>
+              <Switch
+                onValueChange={async (value) => {
+                  if (value && !(await requestReminderPermission())) {
+                    setNotice('Notifications are blocked. Turn them on in iPhone Settings → Notifications.');
+                    return;
+                  }
+                  setNotice(null);
+                  updateBusiness({ notificationsEnabled: value });
+                }}
+                thumbColor={colors.textPrimary}
+                trackColor={{ false: colors.border, true: colors.success }}
+                value={data.business.notificationsEnabled !== false}
+              />
+            </View>
+            {notice ? <Text style={[styles.meta, { color: colors.warning }]}>{notice}</Text> : null}
+          </>
+        ) : null}
+        {/* Email reminders need a sending domain; flip EMAIL_REMINDERS_LIVE once one is set up. */}
+        {EMAIL_REMINDERS_LIVE ? (
+          <>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={styles.value}>Email reminders</Text>
           <Switch
@@ -54,6 +84,10 @@ export function SettingsScreen() {
         <Text style={styles.meta}>
           {remindersOn ? `Sent to ${accountEmail ?? data.user.email} each morning something is coming due.` : 'Off. You can still see everything expiring on the Dashboard.'}
         </Text>
+          </>
+        ) : phoneRemindersSupported ? null : (
+          <Text style={styles.meta}>Get reminders on your phone with the iPhone app. Until then, the Dashboard shows everything coming due.</Text>
+        )}
       </View>
 
       <SectionHeader title="Account" caption="Where your data lives." />
@@ -62,6 +96,7 @@ export function SettingsScreen() {
       </View>
 
       {saveError ? <Text style={[styles.meta, { color: colors.danger }]}>Sync problem: {saveError}</Text> : null}
+      {notice && notice.startsWith('Could not') ? <Text style={[styles.meta, { color: colors.danger }]}>{notice}</Text> : null}
 
       {isDemo ? (
         <Pressable
@@ -74,9 +109,25 @@ export function SettingsScreen() {
           <Text style={styles.secondaryButtonText}>Preview Onboarding Again</Text>
         </Pressable>
       ) : (
-        <Pressable onPress={() => void signOut()} style={styles.secondaryButton}>
-          <Text style={styles.secondaryButtonText}>Sign out{accountEmail ? ` (${accountEmail})` : ''}</Text>
-        </Pressable>
+        <>
+          <Pressable onPress={() => void signOut()} style={styles.secondaryButton}>
+            <Text style={styles.secondaryButtonText}>Sign out{accountEmail ? ` (${accountEmail})` : ''}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              confirmAction(
+                'Permanently delete your account, trucks, checklist and every uploaded document? This cannot be undone.',
+                async () => {
+                  const problem = await deleteAccount();
+                  if (problem) setNotice(`Could not delete account: ${problem}`);
+                },
+              )
+            }
+            style={styles.secondaryButton}
+          >
+            <Text style={[styles.secondaryButtonText, { color: colors.danger }]}>Delete account</Text>
+          </Pressable>
+        </>
       )}
 
       <Disclaimer />

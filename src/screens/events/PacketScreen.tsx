@@ -1,4 +1,6 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../../components/forms/FormFields';
 import { NavHeader } from '../../components/ui/NavHeader';
@@ -78,7 +80,34 @@ export function PacketScreen() {
         );
       })}
 
-      {Platform.OS === 'web' ? <PrimaryButton label="Print or save as PDF" onPress={() => window.print()} /> : null}
+      <PrimaryButton
+        label={Platform.OS === 'web' ? 'Print or save as PDF' : 'Share as PDF'}
+        onPress={async () => {
+          if (Platform.OS === 'web') {
+            window.print();
+            return;
+          }
+          const escape = (value: string) => value.replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]!);
+          const rows = requirements
+            .map((requirement) => {
+              const document = docFor(requirement.id);
+              const status = document ? getDocumentStatus(document) : getRequirementStatus(requirement);
+              return `<tr><td>${escape(requirement.title)}</td><td>${escape(
+                document ? document.title : 'Not on file',
+              )}</td><td>${document?.expirationDate ? formatDate(document.expirationDate) : requirement.expirationDate ? formatDate(requirement.expirationDate) : ''}</td><td>${status}</td></tr>`;
+            })
+            .join('');
+          const html = `<html><body style="font-family:-apple-system,Helvetica;padding:24px">
+            <h2 style="margin:0">${escape(data.business.legalName)}</h2>
+            <p style="color:#555">${escape(event ? `${event.name} • ${formatDateTime(event.startTime)}` : 'Compliance readiness packet')}<br/>
+            Prepared ${formatDate(new Date().toISOString())} • ${ready} of ${requirements.length} items ready</p>
+            <table style="width:100%;border-collapse:collapse;font-size:12px" border="1" cellpadding="6">
+            <tr style="background:#eee"><th align="left">Requirement</th><th align="left">Document</th><th align="left">Expires</th><th align="left">Status</th></tr>
+            ${rows}</table></body></html>`;
+          const { uri } = await Print.printToFileAsync({ html });
+          if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+        }}
+      />
     </Screen>
   );
 }

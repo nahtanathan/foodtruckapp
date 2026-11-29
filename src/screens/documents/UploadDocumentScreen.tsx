@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { NavHeader } from '../../components/ui/NavHeader';
@@ -8,7 +8,7 @@ import { Screen } from '../../components/ui/Screen';
 import { colors } from '../../constants/colors';
 import { documentTypes } from '../../constants/statuses';
 import { useAppState } from '../../core/AppProvider';
-import { PickedFile, pickFile, uploadFile } from '../../lib/documents/storage';
+import { PickedFile, pickFile, takePhoto, uploadFile } from '../../lib/documents/storage';
 import { newId } from '../../lib/workspace/createWorkspace';
 import { DocumentType } from '../../types/models';
 
@@ -55,9 +55,15 @@ export function UploadDocumentScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const choose = async () => {
+  const choose = async (source: 'file' | 'camera' = 'file') => {
     setError(null);
-    const picked = await pickFile();
+    let picked: PickedFile | null = null;
+    try {
+      picked = source === 'camera' ? await takePhoto() : await pickFile();
+    } catch (pickError) {
+      setError(pickError instanceof Error ? pickError.message : 'Could not open that.');
+      return;
+    }
     if (picked) {
       setFile(picked);
       if (!title) setTitle(picked.name.replace(/\.[^.]+$/, ''));
@@ -70,7 +76,7 @@ export function UploadDocumentScreen() {
       return;
     }
     if (!file) {
-      setError('Choose a PDF or photo first.');
+      setError(Platform.OS === 'web' ? 'Choose a PDF or photo first.' : 'Take a photo or choose a file first.');
       return;
     }
     if (!title.trim()) {
@@ -130,8 +136,14 @@ export function UploadDocumentScreen() {
         />
       }
     >
-      <Pressable onPress={choose} style={styles.pickButton}>
-        <Text style={styles.pickTitle}>{file ? file.name : 'Choose a PDF or photo'}</Text>
+      {Platform.OS !== 'web' ? (
+        <Pressable onPress={() => choose('camera')} style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.info }]}>
+          <Text style={styles.pickTitle}>{file && file.name.startsWith('photo') ? 'Retake photo' : 'Take a photo'}</Text>
+          <Text style={[styles.pickMeta, { color: colors.textPrimary }]}>Snap the permit, certificate or tag</Text>
+        </Pressable>
+      ) : null}
+      <Pressable onPress={() => choose('file')} style={styles.pickButton}>
+        <Text style={styles.pickTitle}>{file ? file.name : Platform.OS === 'web' ? 'Choose a PDF or photo' : 'Or choose a file'}</Text>
         <Text style={styles.pickMeta}>
           {file ? `${Math.max(1, Math.round(file.size / 1024))} KB • tap to change` : 'Permits, certificates, inspection reports, COIs'}
         </Text>

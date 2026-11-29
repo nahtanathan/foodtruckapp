@@ -1,30 +1,56 @@
 {
   "expo": {
-    "name": "FoodTruckApp",
-    "slug": "FoodTruckApp",
+    "name": "Permit Tracker",
+    "slug": "foodtruck-permit-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#050608"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.nahtanathan.foodtruckpermits",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Choose photos of permits, certificates and fire tags to keep them on file.",
+        "NSCameraUsageDescription": "Take photos of permits, certificates and fire tags to keep them on file."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#050608"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.nahtanathan.foodtruckpermits"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "name": "Food Truck Permit Tracker"
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "color": "#4A9DFF"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos of permits, certificates and fire tags to keep them on file.",
+          "cameraPermission": "Take photos of permits, certificates and fire tags to keep them on file."
+        }
+      ],
+      "expo-font"
+    ],
+    "scheme": "permittracker"
   }
 }

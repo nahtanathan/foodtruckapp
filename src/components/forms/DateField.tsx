@@ -1,5 +1,6 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { createElement } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../constants/colors';
 
 type Props = {
@@ -26,15 +27,28 @@ export function DateField({ hint, label, mode = 'date', onChange, value }: Props
           onChange: (event: { target: { value: string } }) => onChange(event.target.value),
           style: webInputStyle,
         })
+      ) : value ? (
+        <View style={styles.nativeRow}>
+          <DateTimePicker
+            display="compact"
+            mode={mode}
+            onChange={(_event, picked) => {
+              if (picked) onChange(mode === 'date' ? dateToText(picked) : timeToText(picked));
+            }}
+            themeVariant="dark"
+            value={textToDate(value, mode)}
+          />
+          <Pressable hitSlop={10} onPress={() => onChange('')}>
+            <Text style={styles.clear}>Clear</Text>
+          </Pressable>
+        </View>
       ) : (
-        <TextInput
-          inputMode="numeric"
-          onChangeText={onChange}
-          placeholder={mode === 'date' ? 'YYYY-MM-DD' : 'HH:MM'}
-          placeholderTextColor={colors.textMuted}
+        <Pressable
+          onPress={() => onChange(mode === 'date' ? todayText() : timeToText(new Date()))}
           style={styles.input}
-          value={value}
-        />
+        >
+          <Text style={{ color: colors.textMuted, fontSize: 15 }}>{mode === 'date' ? 'Tap to pick a date' : 'Tap to pick a time'}</Text>
+        </Pressable>
       )}
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
@@ -58,6 +72,8 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
   hint: { color: colors.info, fontSize: 12 },
+  nativeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  clear: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -70,9 +86,21 @@ const styles = StyleSheet.create({
   },
 });
 
+function dateToText(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function timeToText(date: Date) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function textToDate(value: string, mode: 'date' | 'time') {
+  const parsed = mode === 'date' ? new Date(`${value}T12:00:00`) : new Date(`2000-01-01T${value}:00`);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
 export function todayText() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return dateToText(new Date());
 }
 
 export function addDaysText(dateText: string, days: number) {

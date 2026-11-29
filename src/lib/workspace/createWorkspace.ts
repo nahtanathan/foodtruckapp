@@ -253,7 +253,7 @@ export function createWorkspace(input: OnboardingInput): AppSeed {
       createdAt: now,
       planTier: 'Free',
       quietHours: '9:30 PM - 6:30 AM',
-      notificationsEnabled: false,
+      notificationsEnabled: true,
     },
     members: [
       { id: newId('member'), businessId, userId: input.userId, role: 'Owner', status: 'active', createdAt: now },

@@ -2,6 +2,8 @@ import { Session } from '@supabase/supabase-js';
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mockData } from '../data/mockData';
 import { calculateComplianceScore } from '../lib/compliance';
+import { deleteAllFiles } from '../lib/documents/storage';
+import { cancelAllPhoneReminders, requestReminderPermission, syncPhoneReminders } from '../lib/notifications';
 import { supabase } from '../lib/supabase/client';
 import { createTruck, createWorkspace, buildStarterRequirements, OnboardingInput } from '../lib/workspace/createWorkspace';
 import {
@@ -45,6 +47,7 @@ type AppContextValue = {
   removeDocument: (documentId: string) => void;
   userId: string | null;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<string | null>;
   scopedRequirements: Requirement[];
   scopedDocuments: DocumentRecord[];
   scopedAppointments: Appointment[];
@@ -103,6 +106,15 @@ export function AppProvider({ children }: PropsWithChildren) {
     return () => listener.subscription.unsubscribe();
   }, [loadWorkspace]);
 
+  // Keep the phone's scheduled reminders in step with the data (no-op on web).
+  useEffect(() => {
+    if (status !== 'ready' || isDemo) return;
+    const timer = setTimeout(() => {
+      void syncPhoneReminders(data).catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [data, isDemo, status]);
+
   const persist = useCallback(
     async (next: AppSeed) => {
       if (!supabase || !session) return;
@@ -135,6 +147,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       setData(workspace);
       await persist(workspace);
       setStatus('ready');
+      void requestReminderPermission();
     },
     [persist, session],
   );
@@ -255,6 +268,20 @@ export function AppProvider({ children }: PropsWithChildren) {
     if (supabase) await supabase.auth.signOut();
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    if (!supabase || !session) return 'Not signed in.';
+    try {
+      await deleteAllFiles(session.user.id);
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Could not delete your files.';
+    }
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) return error.message;
+    await cancelAllPhoneReminders();
+    await supabase.auth.signOut();
+    return null;
+  }, [session]);
+
   const selectedTruck = useMemo(
     () => data.trucks.find((truck) => truck.id === selectedTruckId) ?? null,
     [data, selectedTruckId],
@@ -302,6 +329,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       deleteRecord,
       userId: session?.user.id ?? null,
       signOut,
+      deleteAccount,
       ...scoped,
       getTruckCompliance: (truckId) =>
         calculateComplianceScore(
@@ -310,7 +338,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
+    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
