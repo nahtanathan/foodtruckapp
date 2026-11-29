@@ -9,6 +9,8 @@ import { colors } from '../../constants/colors';
 import { documentTypes } from '../../constants/statuses';
 import { useAppState } from '../../core/AppProvider';
 import { PickedFile, pickFile, takePhoto, uploadFile } from '../../lib/documents/storage';
+import { canReadDocuments, canScanWithCamera, readDocumentText, readScannedPages, scanWithCamera } from '../../lib/scan';
+import { parseScan } from '../../lib/scan/parse';
 import { newId } from '../../lib/workspace/createWorkspace';
 import { DocumentType } from '../../types/models';
 
@@ -30,7 +32,13 @@ export function UploadDocumentScreen() {
   const requirement = data.requirements.find((item) => item.id === route.params?.requirementId);
   const replacing = data.documents.find((item) => item.id === route.params?.replaceDocumentId);
 
-  const [title, setTitle] = useState(replacing?.title ?? requirement?.title ?? '');
+  const [title, setTitleValue] = useState(replacing?.title ?? requirement?.title ?? '');
+  // True until the person types a name themselves, so a scan can suggest a better one.
+  const [titleIsGuess, setTitleIsGuess] = useState(!replacing && !requirement);
+  const setTitle = (value: string) => {
+    setTitleIsGuess(false);
+    setTitleValue(value);
+  };
   const [documentType, setDocumentType] = useState<DocumentType>(
     replacing?.documentType ?? requirement?.requiredDocumentType ?? 'Permit',
   );
@@ -51,22 +59,106 @@ export function UploadDocumentScreen() {
     setExpirationInput(value);
   };
   const [notes, setNotes] = useState('');
+  const [linkedRequirementId, setLinkedRequirementId] = useState<string | undefined>(undefined);
+  const [reading, setReading] = useState(false);
+  const [scanNote, setScanNote] = useState<{ found: string[]; message: string } | null>(null);
+  const [fromScan, setFromScan] = useState<{ issue?: boolean; expiration?: boolean }>({});
+  const proofOptions = useMemo(() => {
+    if (requirement || replacing) return [];
+    return data.requirements
+      .filter((item) => item.requiredDocumentType === documentType && item.status !== 'Not Applicable')
+      .filter((item) => !truckId || !item.truckId || item.truckId === truckId)
+      .slice(0, 5);
+  }, [data.requirements, documentType, requirement, replacing, truckId]);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const choose = async (source: 'file' | 'camera' = 'file') => {
-    setError(null);
-    let picked: PickedFile | null = null;
-    try {
-      picked = source === 'camera' ? await takePhoto() : await pickFile();
-    } catch (pickError) {
-      setError(pickError instanceof Error ? pickError.message : 'Could not open that.');
+  const applyScan = (rows: string[] | null) => {
+    if (!rows) {
+      setScanNote(null);
       return;
     }
-    if (picked) {
-      setFile(picked);
-      if (!title) setTitle(picked.name.replace(/\.[^.]+$/, ''));
+    const result = parseScan(rows, data.trucks.filter((truck) => truck.active));
+    const found: string[] = [];
+    const scanned: { issue?: boolean; expiration?: boolean } = {};
+    if (result.expirationDate) {
+      setExpirationTouched(true);
+      setExpirationInput(result.expirationDate);
+      scanned.expiration = true;
+      found.push('expiration date');
+    }
+    if (result.issueDate) {
+      setIssueDate(result.issueDate);
+      scanned.issue = true;
+      found.push('issue date');
+    }
+    const lockedType = !!requirement || !!replacing;
+    const type = !lockedType && result.documentType ? result.documentType : documentType;
+    if (!lockedType && result.documentType && (pickableTypes as readonly string[]).includes(result.documentType)) {
+      setDocumentType(result.documentType);
+      found.push('type');
+    }
+    if (titleIsGuess && result.title) {
+      setTitleValue(result.title);
+      found.push('name');
+    }
+    const truck = !requirement?.truckId && !replacing && result.truckId ? result.truckId : truckId;
+    if (truck !== truckId) {
+      setTruckId(truck);
+      found.push('truck');
+    }
+    if (result.number && !notes.trim()) {
+      setNotes(result.number);
+      found.push('permit number');
+    }
+    if (!requirement && !replacing) {
+      const matches = data.requirements.filter(
+        (item) =>
+          item.requiredDocumentType === type &&
+          item.status !== 'Not Applicable' &&
+          (!truck || !item.truckId || item.truckId === truck),
+      );
+      if (matches.length === 1) {
+        setLinkedRequirementId(matches[0]?.id);
+        found.push('checklist item');
+      }
+    }
+    setFromScan(scanned);
+    setScanNote(
+      found.length
+        ? { found, message: `Filled in ${found.join(', ')} from the document. Check them before you upload.` }
+        : { found, message: "Couldn't find dates on this one. Enter them from the document below." },
+    );
+  };
+
+  const takeFile = async (picked: PickedFile, readRows: () => Promise<string[] | null>) => {
+    setFile(picked);
+    if (titleIsGuess && !title) setTitleValue(picked.name.replace(/\.[^.]+$/, ''));
+    if (!canReadDocuments) return;
+    setReading(true);
+    setScanNote(null);
+    try {
+      applyScan(await readRows());
+    } catch {
+      setScanNote({ found: [], message: "Couldn't read this one. Enter the details below." });
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const choose = async (source: 'file' | 'camera' | 'scan' = 'file') => {
+    setError(null);
+    try {
+      if (source === 'scan') {
+        const scanned = await scanWithCamera();
+        if (scanned) await takeFile(scanned.file, () => readScannedPages(scanned.pages));
+        return;
+      }
+      const picked = source === 'camera' ? await takePhoto() : await pickFile();
+      if (picked) await takeFile(picked, () => readDocumentText(picked));
+    } catch (pickError) {
+      setError(pickError instanceof Error ? pickError.message : 'Could not open that.');
     }
   };
 
@@ -102,7 +194,7 @@ export function UploadDocumentScreen() {
         id,
         businessId: data.business.id,
         truckId,
-        requirementId: requirement?.id ?? replacing?.requirementId,
+        requirementId: requirement?.id ?? replacing?.requirementId ?? linkedRequirementId,
         eventId: replacing?.eventId,
         title: title.trim(),
         documentType,
@@ -137,9 +229,15 @@ export function UploadDocumentScreen() {
       }
     >
       {Platform.OS !== 'web' ? (
-        <Pressable onPress={() => choose('camera')} style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.primary }]}>
-          <Text style={styles.pickTitle}>{file && file.name.startsWith('photo') ? 'Retake photo' : 'Take a photo'}</Text>
-          <Text style={[styles.pickMeta, { color: colors.textPrimary }]}>Snap the permit, certificate or tag</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => choose(canScanWithCamera ? 'scan' : 'camera')}
+          style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.primary }]}
+        >
+          <Text style={styles.pickTitle}>{file && /^(scan|photo)/.test(file.name) ? 'Scan again' : 'Scan document'}</Text>
+          <Text style={[styles.pickMeta, { color: colors.textPrimary }]}>
+            {canReadDocuments ? 'Point at the permit. We crop it and fill in the dates.' : 'Snap the permit, certificate or tag'}
+          </Text>
         </Pressable>
       ) : null}
       <Pressable onPress={() => choose('file')} style={styles.pickButton}>
@@ -148,6 +246,17 @@ export function UploadDocumentScreen() {
           {file ? `${Math.max(1, Math.round(file.size / 1024))} KB • tap to change` : 'Permits, certificates, inspection reports, COIs'}
         </Text>
       </Pressable>
+
+      {reading ? (
+        <View style={styles.scanCard}>
+          <ActivityIndicator color={colors.info} />
+          <Text style={styles.scanText}>Reading the document…</Text>
+        </View>
+      ) : scanNote ? (
+        <View style={[styles.scanCard, !scanNote.found.length && { borderColor: colors.warning }]}>
+          <Text style={styles.scanText}>{scanNote.message}</Text>
+        </View>
+      ) : null}
 
       <Field label="Document name" onChangeText={setTitle} value={title} />
 
@@ -166,17 +275,46 @@ export function UploadDocumentScreen() {
         ))}
       </View>
 
-      <DateField label="Issue date" onChange={setIssueDate} value={issueDate} />
+      <DateField
+        hint={fromScan.issue ? 'From the document. Check it matches.' : undefined}
+        label="Issue date"
+        onChange={(value) => {
+          setFromScan((current) => ({ ...current, issue: false }));
+          setIssueDate(value);
+        }}
+        value={issueDate}
+      />
       <DateField
         hint={
-          !expirationTouched && autoExpiration
+          fromScan.expiration
+            ? 'From the document. We use it for reminders, so check it matches.'
+            : !expirationTouched && autoExpiration
             ? `Filled in from the usual ${renewalDays === 182 ? '6-month' : '1-year'} cycle. Change it if your document says otherwise.`
             : 'The date printed on the document. We use it for reminders.'
         }
         label="Expiration date"
-        onChange={setExpirationDate}
+        onChange={(value) => {
+          setFromScan((current) => ({ ...current, expiration: false }));
+          setExpirationDate(value);
+        }}
         value={expirationDate}
       />
+      {proofOptions.length ? (
+        <>
+          <Text style={styles.label}>Counts as proof for</Text>
+          <View style={styles.chips}>
+            <FilterChip active={!linkedRequirementId} label="Nothing yet" onPress={() => setLinkedRequirementId(undefined)} />
+            {proofOptions.map((item) => (
+              <FilterChip
+                key={item.id}
+                active={linkedRequirementId === item.id}
+                label={item.title}
+                onPress={() => setLinkedRequirementId(item.id)}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
       <Field label="Notes (optional)" multiline onChangeText={setNotes} value={notes} />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -240,6 +378,17 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   error: { color: colors.danger, fontSize: 13 },
+  scanCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.info,
+    borderRadius: 16,
+    padding: 14,
+    backgroundColor: colors.surface,
+  },
+  scanText: { flex: 1, color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
   saveButton: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
   saveText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
 });
