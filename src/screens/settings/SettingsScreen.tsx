@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
@@ -9,7 +9,8 @@ import { isSupabaseConfigured } from '../../lib/supabase/client';
 
 export function SettingsScreen() {
   const navigation = useNavigation<any>();
-  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError } = useAppState();
+  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError, updateBusiness } = useAppState();
+  const remindersOn = data.business.emailRemindersEnabled !== false;
 
   return (
     <Screen>
@@ -41,8 +42,18 @@ export function SettingsScreen() {
 
       <SectionHeader title="Reminders" caption="Expiration alerts at 60, 30, 14, 7 and 1 day out." />
       <View style={styles.card}>
-        <Text style={styles.value}>Coming soon</Text>
-        <Text style={styles.meta}>Until then, the Dashboard and Calendar show everything expiring soon.</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={styles.value}>Email reminders</Text>
+          <Switch
+            onValueChange={(value) => updateBusiness({ emailRemindersEnabled: value })}
+            thumbColor={colors.textPrimary}
+            trackColor={{ false: colors.border, true: colors.success }}
+            value={remindersOn}
+          />
+        </View>
+        <Text style={styles.meta}>
+          {remindersOn ? `Sent to ${accountEmail ?? data.user.email} each morning something is coming due.` : 'Off. You can still see everything expiring on the Dashboard.'}
+        </Text>
       </View>
 
       <SectionHeader title="Account" caption="Where your data lives." />

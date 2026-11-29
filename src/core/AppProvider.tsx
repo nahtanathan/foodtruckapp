@@ -37,6 +37,7 @@ type AppContextValue = {
   reopenOnboarding: () => void;
   finishOnboarding: (input: Omit<OnboardingInput, 'userId' | 'email'>) => Promise<void>;
   saveTruck: (values: Partial<Truck>, truckId?: string) => void;
+  updateBusiness: (patch: Partial<AppSeed['business']>) => void;
   updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
   addDocument: (document: DocumentRecord) => void;
   saveRecord: <K extends RecordKey>(key: K, record: RecordOf<K>) => void;
@@ -245,6 +246,11 @@ export function AppProvider({ children }: PropsWithChildren) {
     [update],
   );
 
+  const updateBusiness = useCallback(
+    (patch: Partial<AppSeed['business']>) => update((current) => ({ ...current, business: { ...current.business, ...patch } })),
+    [update],
+  );
+
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut();
   }, []);
@@ -288,6 +294,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       },
       finishOnboarding,
       saveTruck,
+      updateBusiness,
       updateRequirement,
       addDocument,
       removeDocument,
@@ -303,7 +310,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
+    [updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

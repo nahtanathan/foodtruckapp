@@ -72,6 +72,8 @@ export type Business = {
   planTier: PlanTier;
   quietHours: string;
   notificationsEnabled: boolean;
+  /** Daily reminder emails for upcoming expirations. Treated as on when missing. */
+  emailRemindersEnabled?: boolean;
 };
 
 export type BusinessMember = {
