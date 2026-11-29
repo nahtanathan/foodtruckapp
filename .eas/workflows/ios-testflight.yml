@@ -1,20 +1,7 @@
-# Every merge to main that changes the app builds a new iPhone version and sends it to TestFlight.
+# Builds a new iPhone version and sends it to TestFlight. Runs only when started by hand
+# (expo.dev > FoodTruckApp > Workflows > Run workflow), because the plan allows 15 iOS builds a month.
 # Signing certificate, push key and App Store Connect key are already stored in the Expo account.
 name: iOS build to TestFlight
-
-on:
-  push:
-    branches: ['main']
-    paths:
-      - 'src/**'
-      - 'modules/**'
-      - 'assets/**'
-      - 'App.tsx'
-      - 'index.ts'
-      - 'app.json'
-      - 'eas.json'
-      - 'package.json'
-      - 'package-lock.json'
 
 jobs:
   build_ios:
