@@ -194,15 +194,27 @@ const TYPE_RULES: Array<[DocumentType, RegExp]> = [
   ['Commissary Agreement', /commissary/i],
   ['Fire Tag', /extinguisher|suppression system|\bansul\b|hydrostatic|nfpa\s*1[07]\b|kitchen hood (system|service)/i],
   ['Inspection Report', /inspection report|report of inspection|inspection results?|violations? (observed|found|cited)|corrective action|food establishment inspection|inspection score/i],
-  ['Health Permit', /(health (department|dept|permit)|public health|environmental (health|services)|food (and|&) lodging|food service (permit|establishment)|mobile food (unit|establishment|vendor|service)|food establishment permit|permit to operate a food)/i],
+  ['Health Permit', /(health (department|dept|permit)|department of health|public health|environmental (health|services)|food (and|&) lodging|food service (permit|establishment)|mobile food (unit|establishment|vendor|service)|food establishment permit|permit to operate a food)/i],
   ['Business License', /business license|privilege license|license to (do|conduct) business|city license|occupational license|business tax/i],
   ['Certificate', /certificate|certif(y|ied|ication)/i],
   ['Permit', /\bpermit\b/i],
 ];
 
-export function detectType(text: string): DocumentType | undefined {
-  for (const [type, pattern] of TYPE_RULES) if (pattern.test(text)) return type;
-  return undefined;
+/** Scores each type: words in the heading (first few rows) count far more than the fine print. Ties go to the earlier rule. */
+export function detectType(textOrLines: string | string[]): DocumentType | undefined {
+  const lines = Array.isArray(textOrLines) ? textOrLines : textOrLines.split('\n');
+  let best: DocumentType | undefined;
+  let bestScore = 0;
+  for (const [type, pattern] of TYPE_RULES) {
+    // "Certificate" and "Permit" are catch-alls, so they only win when nothing more specific shows up.
+    const weight = type === 'Certificate' || type === 'Permit' ? 0.5 : 1;
+    const score = weight * lines.reduce((sum, line, index) => (pattern.test(line) ? sum + (index < 6 ? 5 : 1) : sum), 0);
+    if (score > bestScore) {
+      best = type;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 const AGENCY = /(department of [a-z &]+|[a-z.]+ county [a-z ]*(health|department|commission|revenue)[a-z ]*|city of [a-z .]+|[a-z]+ fire (department|marshal|rescue)[a-z &]*|state of [a-z]+[a-z ]*|county health department|health department|fire marshal'?s? office)/i;
@@ -254,7 +266,7 @@ export function parseScan(lines: string[], trucks: ScanTruck[] = [], today = new
   const cleaned = lines.map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const text = cleaned.join('\n');
   const { issueDate, expirationDate } = pickDates(cleaned, today);
-  const documentType = detectType(text);
+  const documentType = detectType(cleaned);
   const agency = detectAgency(cleaned);
   const result: ScanResult = {
     issueDate,
