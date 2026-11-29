@@ -71,6 +71,7 @@ type Draft = {
   sourceAgency: string;
   jurisdiction?: Jurisdiction;
   requiredDocumentType?: DocumentType;
+  renewalIntervalDays?: number;
 };
 
 const VERIFY_NOTE = 'Confirm the exact requirement, fee and timeline with the agency.';
@@ -170,6 +171,7 @@ export function buildStarterRequirements(
     appliesTo: 'truck',
     sourceAgency: 'Licensed fire equipment company',
     requiredDocumentType: 'Fire Tag',
+    renewalIntervalDays: 365,
   });
   if (answers.fireSuppressionSystem || answers.hoodSystem) {
     truckDrafts.push({
@@ -179,6 +181,7 @@ export function buildStarterRequirements(
       appliesTo: 'truck',
       sourceAgency: 'Licensed fire suppression company',
       requiredDocumentType: 'Fire Tag',
+      renewalIntervalDays: 182,
     });
   }
   if (answers.usePropane) {
@@ -196,6 +199,7 @@ export function buildStarterRequirements(
     category: 'Vehicle',
     appliesTo: 'truck',
     sourceAgency: 'Alabama Department of Revenue, Motor Vehicle Division',
+    renewalIntervalDays: 365,
   });
 
   const now = new Date().toISOString();
@@ -216,6 +220,7 @@ export function buildStarterRequirements(
     sourceContact: draft.jurisdiction?.phone,
     sourceUrl: draft.jurisdiction?.website,
     requiredDocumentType: draft.requiredDocumentType,
+    renewalIntervalDays: draft.renewalIntervalDays,
   });
 
   return [

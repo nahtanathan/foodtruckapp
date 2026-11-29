@@ -163,6 +163,8 @@ export type Requirement = {
   sourceUrl?: string;
   requiredDocumentType?: DocumentType;
   lastVerifiedAt?: string;
+  /** How often this renews, when the cycle is standard. Used to fill in expiration dates automatically. */
+  renewalIntervalDays?: number;
 };
 
 export type DocumentRecord = {

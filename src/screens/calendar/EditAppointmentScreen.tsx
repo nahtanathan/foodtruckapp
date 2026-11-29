@@ -8,8 +8,9 @@ import {
   confirmAction,
   parseDateTime,
   toDateText,
-  toTimeText,
+  toTime24Text,
 } from '../../components/forms/FormFields';
+import { DateField } from '../../components/forms/DateField';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -53,14 +54,14 @@ export function EditAppointmentScreen() {
   const [agency, setAgency] = useState(existing?.agency ?? requirement?.sourceAgency ?? '');
   const [location, setLocation] = useState(existing?.location ?? '');
   const [date, setDate] = useState(toDateText(existing?.startTime));
-  const [time, setTime] = useState(existing ? toTimeText(existing.startTime) : '');
+  const [time, setTime] = useState(existing ? toTime24Text(existing.startTime) : '09:00');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const save = () => {
     const start = parseDateTime(date, time);
     if (!title.trim()) return setError('Give the appointment a name.');
-    if (!start) return setError('Date must be YYYY-MM-DD and time like 2:30 PM.');
+    if (!start) return setError('Pick a date and time.');
     const record: Appointment = {
       id: existing?.id ?? newId('appt'),
       businessId: data.business.id,
@@ -104,8 +105,8 @@ export function EditAppointmentScreen() {
           <FilterChip key={item} active={type === item} label={item} onPress={() => setType(item)} />
         ))}
       </Group>
-      <Field label="Date" onChangeText={setDate} placeholder="YYYY-MM-DD" value={date} />
-      <Field label="Time" onChangeText={setTime} placeholder="2:30 PM" value={time} />
+      <DateField label="Date" onChange={setDate} value={date} />
+      <DateField label="Time" mode="time" onChange={setTime} value={time} />
       <Group label="Truck">
         <FilterChip active={!truckId} label="Whole business" onPress={() => setTruckId(undefined)} />
         {data.trucks

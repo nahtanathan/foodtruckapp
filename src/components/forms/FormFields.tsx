@@ -83,6 +83,13 @@ export function toTimeText(iso?: string) {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 }
 
+/** "14:30" style, for time pickers. */
+export function toTime24Text(iso?: string) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
 export function confirmAction(message: string, onConfirm: () => void) {
   if (Platform.OS === 'web') {
     if (window.confirm(message)) onConfirm();

@@ -9,8 +9,9 @@ import {
   confirmAction,
   parseDateTime,
   toDateText,
-  toTimeText,
+  toTime24Text,
 } from '../../components/forms/FormFields';
+import { DateField } from '../../components/forms/DateField';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -30,9 +31,9 @@ export function EditEventScreen() {
   const [name, setName] = useState(existing?.name ?? '');
   const [location, setLocation] = useState(existing?.location ?? '');
   const [date, setDate] = useState(toDateText(existing?.startTime));
-  const [time, setTime] = useState(existing ? toTimeText(existing.startTime) : '');
+  const [time, setTime] = useState(existing ? toTime24Text(existing.startTime) : '10:00');
   const [endDate, setEndDate] = useState(toDateText(existing?.endTime));
-  const [endTime, setEndTime] = useState(existing?.endTime ? toTimeText(existing.endTime) : '');
+  const [endTime, setEndTime] = useState(existing?.endTime ? toTime24Text(existing.endTime) : '');
   const [truckIds, setTruckIds] = useState<string[]>(
     existing?.assignedTruckIds ?? data.trucks.filter((truck) => truck.active).slice(0, 1).map((truck) => truck.id),
   );
@@ -50,8 +51,8 @@ export function EditEventScreen() {
     const start = parseDateTime(date, time);
     const end = endDate || endTime ? parseDateTime(endDate || date, endTime) : null;
     if (!name.trim()) return setError('Give the event a name.');
-    if (!start) return setError('Start date must be YYYY-MM-DD and time like 10:00 AM.');
-    if ((endDate || endTime) && !end) return setError('End date must be YYYY-MM-DD and time like 6:00 PM.');
+    if (!start) return setError('Pick a start date.');
+    if ((endDate || endTime) && !end) return setError('Check the end date and time.');
     const record: EventRecord = {
       id: existing?.id ?? newId('event'),
       businessId: data.business.id,
@@ -102,10 +103,10 @@ export function EditEventScreen() {
     >
       <Field label="Event name" onChangeText={setName} value={name} />
       <Field label="Location" onChangeText={setLocation} value={location} />
-      <Field label="Start date" onChangeText={setDate} placeholder="YYYY-MM-DD" value={date} />
-      <Field label="Start time" onChangeText={setTime} placeholder="10:00 AM" value={time} />
-      <Field label="End date (optional)" onChangeText={setEndDate} placeholder="YYYY-MM-DD" value={endDate} />
-      <Field label="End time (optional)" onChangeText={setEndTime} placeholder="6:00 PM" value={endTime} />
+      <DateField label="Start date" onChange={setDate} value={date} />
+      <DateField label="Start time" mode="time" onChange={setTime} value={time} />
+      <DateField label="End date (optional)" onChange={setEndDate} value={endDate} />
+      <DateField label="End time (optional)" mode="time" onChange={setEndTime} value={endTime} />
       <Group label="Trucks working it">
         {data.trucks
           .filter((truck) => truck.active)

@@ -1,6 +1,7 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -36,8 +37,19 @@ export function UploadDocumentScreen() {
   const [truckId, setTruckId] = useState<string | undefined>(
     replacing?.truckId ?? requirement?.truckId ?? (selectedTruckId !== 'all' ? selectedTruckId : undefined),
   );
-  const [issueDate, setIssueDate] = useState('');
-  const [expirationDate, setExpirationDate] = useState('');
+  const renewalDays = requirement?.renewalIntervalDays;
+  const [issueDate, setIssueDate] = useState(todayText());
+  const [expirationTouched, setExpirationTouched] = useState(false);
+  const [expirationInput, setExpirationInput] = useState('');
+  const autoExpiration = useMemo(
+    () => (renewalDays && issueDate ? addDaysText(issueDate, renewalDays) : ''),
+    [issueDate, renewalDays],
+  );
+  const expirationDate = expirationTouched ? expirationInput : autoExpiration;
+  const setExpirationDate = (value: string) => {
+    setExpirationTouched(true);
+    setExpirationInput(value);
+  };
   const [notes, setNotes] = useState('');
   const [file, setFile] = useState<PickedFile | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,8 +154,17 @@ export function UploadDocumentScreen() {
         ))}
       </View>
 
-      <Field label="Issue date (YYYY-MM-DD, optional)" onChangeText={setIssueDate} value={issueDate} />
-      <Field label="Expiration date (YYYY-MM-DD, optional)" onChangeText={setExpirationDate} value={expirationDate} />
+      <DateField label="Issue date" onChange={setIssueDate} value={issueDate} />
+      <DateField
+        hint={
+          !expirationTouched && autoExpiration
+            ? `Filled in from the usual ${renewalDays === 182 ? '6-month' : '1-year'} cycle. Change it if your document says otherwise.`
+            : 'The date printed on the document. We use it for reminders.'
+        }
+        label="Expiration date"
+        onChange={setExpirationDate}
+        value={expirationDate}
+      />
       <Field label="Notes (optional)" multiline onChangeText={setNotes} value={notes} />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}

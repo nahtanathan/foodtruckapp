@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -41,6 +42,81 @@ export function RequirementDetailScreen() {
         <Text style={styles.summaryText}>{requirement.description}</Text>
       </View>
 
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
+          style={[styles.actionButton, { backgroundColor: colors.info, borderColor: colors.info }]}
+        >
+          <Text style={styles.actionText}>Upload Proof</Text>
+        </Pressable>
+        <Pressable
+          onPress={() =>
+            isDemo
+              ? Alert.alert('Demo mode', 'Connect a database to save changes.')
+              : updateRequirement(requirement.id, {
+                  status: 'Complete',
+                  lastCompletedDate: new Date().toISOString(),
+                  ...(requirement.renewalIntervalDays && !requirement.expirationDate
+                    ? {
+                        expirationDate: new Date(
+                          `${addDaysText(todayText(), requirement.renewalIntervalDays)}T12:00:00`,
+                        ).toISOString(),
+                      }
+                    : {}),
+                })
+          }
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Mark Complete</Text>
+        </Pressable>
+        <Pressable
+          onPress={() =>
+            isDemo
+              ? Alert.alert('Demo mode', 'Connect a database to save changes.')
+              : updateRequirement(requirement.id, { status: 'Not Applicable' })
+          }
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Mark Not Applicable</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('EditAppointment', { requirementId: requirement.id })}
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Schedule Appointment</Text>
+        </Pressable>
+        <Pressable onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })} style={styles.actionButton}>
+          <Text style={styles.actionText}>Mark In Progress</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Expiration date</Text>
+        <DateField
+          label={requirement.expirationDate ? `Currently ${formatDate(requirement.expirationDate)}` : 'Not set yet'}
+          onChange={setExpiration}
+          value={expiration}
+        />
+        <Pressable
+          onPress={() => {
+            const parsed = new Date(`${expiration.trim()}T12:00:00`);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(expiration.trim()) || Number.isNaN(parsed.getTime())) {
+              Alert.alert('Check the date', 'Use the format YYYY-MM-DD, for example 2027-03-15.');
+              return;
+            }
+            const daysLeft = (parsed.getTime() - Date.now()) / 86400000;
+            updateRequirement(requirement.id, {
+              expirationDate: parsed.toISOString(),
+              status: daysLeft < 0 ? 'Expired' : daysLeft <= 30 ? 'Expiring Soon' : 'Valid',
+            });
+            setExpiration('');
+          }}
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Save expiration date</Text>
+        </Pressable>
+      </View>
+
       <DetailCard
         rows={[
           ['Why it matters', requirement.description],
@@ -58,6 +134,7 @@ export function RequirementDetailScreen() {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Linked documents</Text>
+        {relatedDocuments.length ? null : <Text style={styles.emptyText}>Nothing uploaded yet.</Text>}
         {relatedDocuments.map((document) => (
           <Pressable
             key={document.id}
@@ -86,73 +163,6 @@ export function RequirementDetailScreen() {
         ) : (
           <Text style={styles.emptyText}>No appointment is linked yet.</Text>
         )}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Expiration date</Text>
-        <TextInput
-          onChangeText={setExpiration}
-          placeholder={requirement.expirationDate ? requirement.expirationDate.slice(0, 10) : 'YYYY-MM-DD'}
-          placeholderTextColor={colors.textMuted}
-          style={styles.dateInput}
-          value={expiration}
-        />
-        <Pressable
-          onPress={() => {
-            const parsed = new Date(`${expiration.trim()}T12:00:00`);
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(expiration.trim()) || Number.isNaN(parsed.getTime())) {
-              Alert.alert('Check the date', 'Use the format YYYY-MM-DD, for example 2027-03-15.');
-              return;
-            }
-            const daysLeft = (parsed.getTime() - Date.now()) / 86400000;
-            updateRequirement(requirement.id, {
-              expirationDate: parsed.toISOString(),
-              status: daysLeft < 0 ? 'Expired' : daysLeft <= 30 ? 'Expiring Soon' : 'Valid',
-            });
-            setExpiration('');
-          }}
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>Save expiration date</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.actions}>
-        <Pressable
-          onPress={() =>
-            isDemo
-              ? Alert.alert('Demo mode', 'Connect a database to save changes.')
-              : updateRequirement(requirement.id, { status: 'Complete', lastCompletedDate: new Date().toISOString() })
-          }
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>Mark Complete</Text>
-        </Pressable>
-        <Pressable
-          onPress={() =>
-            isDemo
-              ? Alert.alert('Demo mode', 'Connect a database to save changes.')
-              : updateRequirement(requirement.id, { status: 'Not Applicable' })
-          }
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>Mark Not Applicable</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>Upload Proof</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => navigation.navigate('EditAppointment', { requirementId: requirement.id })}
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>Schedule Appointment</Text>
-        </Pressable>
-        <Pressable onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })} style={styles.actionButton}>
-          <Text style={styles.actionText}>Mark In Progress</Text>
-        </Pressable>
       </View>
 
       <Disclaimer />
