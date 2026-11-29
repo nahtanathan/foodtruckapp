@@ -50,10 +50,23 @@ export function ChecklistScreen() {
       <ProgressCard completed={completed} label={`${segment} progress`} total={filteredRequirements.length} />
 
       <View style={styles.tipCard}>
-        <Text style={styles.tipTitle}>Tip</Text>
-        <Text style={styles.tipBody}>
-          Start with anything marked missing, reinspection needed, or expiring soon. Those usually have the biggest score impact.
-        </Text>
+        {new Date() < new Date('2027-07-01T00:00:00') ? (
+          <>
+            <Text style={styles.tipTitle}>Alabama rules change Jan 1, 2027</Text>
+            <Text style={styles.tipBody}>
+              Under Act 2026-398, one health inspection from your commissary's county and one fire inspection will be
+              accepted statewide, so cities and counties can't require their own repeat inspections. City business
+              licenses and local rules still apply.
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.tipTitle}>Tip</Text>
+            <Text style={styles.tipBody}>
+              Start with anything marked missing or expiring soon. Those raise your score the most.
+            </Text>
+          </>
+        )}
       </View>
 
       <SectionHeader title={`${segment} Requirements`} caption="Tap any row for detail, documents, and scheduling actions." />
