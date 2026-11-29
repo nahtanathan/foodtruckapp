@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Permit Tracker",
-    "slug": "foodtruck-permit-tracker",
+    "slug": "FoodTruckApp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.nahtanathan.foodtruckpermits",
+      "bundleIdentifier": "com.notfahren12.foodtruckpermittracker",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Choose photos of permits, certificates and fire tags to keep them on file.",
@@ -51,6 +51,12 @@
       ],
       "expo-font"
     ],
-    "scheme": "permittracker"
+    "scheme": "permittracker",
+    "owner": "nahtanathan",
+    "extra": {
+      "eas": {
+        "projectId": "a430f142-70d1-419c-842f-bf55dce58b15"
+      }
+    }
   }
 }

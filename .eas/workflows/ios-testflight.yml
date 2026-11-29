@@ -1,0 +1,30 @@
+# Every merge to main that changes the app builds a new iPhone version and sends it to TestFlight.
+# Signing certificate, push key and App Store Connect key are already stored in the Expo account.
+name: iOS build to TestFlight
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'App.tsx'
+      - 'index.ts'
+      - 'app.json'
+      - 'eas.json'
+      - 'package.json'
+      - 'package-lock.json'
+
+jobs:
+  build_ios:
+    name: Build iOS app
+    type: build
+    params:
+      platform: ios
+      profile: production
+  submit_ios:
+    name: Send to TestFlight
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
