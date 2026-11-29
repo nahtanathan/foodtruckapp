@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
 import { colors, gradients } from '../../constants/colors';
@@ -26,7 +26,12 @@ export function AuthScreen() {
     setMessage(null);
     const credentials = { email: email.trim(), password };
     const { data, error } =
-      mode === 'signUp' ? await supabase.auth.signUp(credentials) : await supabase.auth.signInWithPassword(credentials);
+      mode === 'signUp'
+        ? await supabase.auth.signUp({
+            ...credentials,
+            options: Platform.OS === 'web' ? { emailRedirectTo: window.location.origin } : undefined,
+          })
+        : await supabase.auth.signInWithPassword(credentials);
     setBusy(false);
     if (error) {
       setMessage({ text: error.message, tone: 'error' });

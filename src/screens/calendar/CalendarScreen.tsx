@@ -90,11 +90,13 @@ export function CalendarScreen() {
             const dots = itemDots.get(cell.key) ?? [];
             return (
               <View key={cell.key} style={styles.cell}>
+                <View style={styles.cellInner}>
                 <Text style={[styles.cellText, isToday(cell.date) && styles.todayText]}>{cell.dayNumber ?? ''}</Text>
                 <View style={styles.dotRow}>
                   {dots.map((dot) => (
                     <View key={dot.key} style={[styles.dot, { backgroundColor: dot.color }]} />
                   ))}
+                </View>
                 </View>
               </View>
             );
@@ -114,7 +116,12 @@ export function CalendarScreen() {
         </Pressable>
       ))}
 
-      <SectionHeader title="Appointments" caption="Inspection visits and confirmed agency meetings." />
+      <SectionHeader
+        title="Appointments"
+        caption="Inspection visits and confirmed agency meetings."
+        actionLabel="Schedule"
+        onPressAction={() => navigation.navigate('EditAppointment')}
+      />
       {scopedAppointments.map((appointment) => (
         <AppointmentRow
           key={appointment.id}
@@ -124,7 +131,12 @@ export function CalendarScreen() {
         />
       ))}
 
-      <SectionHeader title="Events" caption="Purple dots indicate event days." />
+      <SectionHeader
+        title="Events"
+        caption="Purple dots indicate event days."
+        actionLabel="Add event"
+        onPressAction={() => navigation.navigate('EditEvent')}
+      />
       {scopedEvents.map((event) => (
         <EventRow key={event.id} event={event} onPress={() => navigation.navigate('EventDetail', { eventId: event.id })} />
       ))}
@@ -164,7 +176,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   weekdayText: {
-    width: '14%',
+    width: '14.2857%',
     color: colors.textMuted,
     textAlign: 'center',
     fontSize: 12,
@@ -173,10 +185,13 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    rowGap: 6,
   },
   cell: {
-    width: '13.2%',
+    width: '14.2857%',
+    paddingHorizontal: 2,
+  },
+  cellInner: {
     minHeight: 58,
     backgroundColor: colors.backgroundElevated,
     borderRadius: 16,

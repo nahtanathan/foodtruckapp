@@ -17,6 +17,9 @@ import {
 
 type TruckScope = 'all' | string;
 
+type RecordKey = 'appointments' | 'events' | 'contacts';
+type RecordOf<K extends RecordKey> = AppSeed[K][number];
+
 export type AppStatus = 'loading' | 'signedOut' | 'onboarding' | 'ready';
 
 type AppContextValue = {
@@ -36,6 +39,8 @@ type AppContextValue = {
   saveTruck: (values: Partial<Truck>, truckId?: string) => void;
   updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
   addDocument: (document: DocumentRecord) => void;
+  saveRecord: <K extends RecordKey>(key: K, record: RecordOf<K>) => void;
+  deleteRecord: (key: RecordKey, id: string) => void;
   removeDocument: (documentId: string) => void;
   userId: string | null;
   signOut: () => Promise<void>;
@@ -216,6 +221,30 @@ export function AppProvider({ children }: PropsWithChildren) {
     [update],
   );
 
+  const saveRecord = useCallback(
+    <K extends RecordKey>(key: K, record: RecordOf<K>) => {
+      update((current) => {
+        const list = current[key] as Array<RecordOf<K>>;
+        const exists = list.some((item) => item.id === record.id);
+        return {
+          ...current,
+          [key]: exists ? list.map((item) => (item.id === record.id ? record : item)) : [...list, record],
+        };
+      });
+    },
+    [update],
+  );
+
+  const deleteRecord = useCallback(
+    (key: RecordKey, id: string) => {
+      update((current) => ({
+        ...current,
+        [key]: (current[key] as Array<{ id: string }>).filter((item) => item.id !== id),
+      }));
+    },
+    [update],
+  );
+
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut();
   }, []);
@@ -262,6 +291,8 @@ export function AppProvider({ children }: PropsWithChildren) {
       updateRequirement,
       addDocument,
       removeDocument,
+      saveRecord,
+      deleteRecord,
       userId: session?.user.id ?? null,
       signOut,
       ...scoped,
@@ -272,7 +303,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [addDocument, removeDocument, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
+    [addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

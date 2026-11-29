@@ -6,6 +6,10 @@ export type RootStackParamList = {
   UploadDocument: { requirementId?: string; replaceDocumentId?: string } | undefined;
   AppointmentDetail: { appointmentId: string };
   Events: undefined;
+  EditEvent: { eventId?: string } | undefined;
+  EditAppointment: { appointmentId?: string; requirementId?: string } | undefined;
+  EditContact: { contactId?: string } | undefined;
+  Packet: { eventId?: string; truckId?: string } | undefined;
   EventDetail: { eventId: string };
   Contacts: undefined;
   ManageTrucks: undefined;

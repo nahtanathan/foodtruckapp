@@ -9,7 +9,7 @@ import { useAppState } from '../../core/AppProvider';
 
 export function ManageTrucksScreen() {
   const navigation = useNavigation<any>();
-  const { data, getTruckCompliance, setSelectedTruckId } = useAppState();
+  const { data, getTruckCompliance, setSelectedTruckId, saveTruck } = useAppState();
 
   return (
     <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Multi-truck structure from day one" title="Manage Trucks" />}>
@@ -26,7 +26,7 @@ export function ManageTrucksScreen() {
               <View style={styles.copy}>
                 <Text style={styles.title}>{truck.name}</Text>
                 <Text style={styles.meta}>
-                  {truck.unitNumber} • {truck.licensePlate}
+                  {[truck.unitNumber, truck.licensePlate, truck.active ? null : 'Archived'].filter(Boolean).join(' • ') || 'No unit or plate yet'}
                 </Text>
               </View>
               <StatusBadge status={truck.fireInspectionStatus} />
@@ -49,8 +49,8 @@ export function ManageTrucksScreen() {
               >
                 <Text style={styles.secondaryActionText}>View Checklist</Text>
               </Pressable>
-              <Pressable onPress={() => Alert.alert('Archive Truck', 'Archiving is reserved for the next persistence phase.')} style={styles.secondaryAction}>
-                <Text style={styles.secondaryActionText}>Archive</Text>
+              <Pressable onPress={() => saveTruck({ active: !truck.active }, truck.id)} style={styles.secondaryAction}>
+                <Text style={styles.secondaryActionText}>{truck.active ? 'Archive' : 'Restore'}</Text>
               </Pressable>
             </View>
           </View>

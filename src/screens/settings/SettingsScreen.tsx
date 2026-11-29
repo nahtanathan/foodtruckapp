@@ -15,7 +15,7 @@ export function SettingsScreen() {
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Settings</Text>
-        <Text style={styles.subtitle}>Profile, business controls, team roles, reminders, future billing, and admin-ready placeholders.</Text>
+        <Text style={styles.subtitle}>Your profile, business details, trucks and account.</Text>
       </View>
 
       <View style={styles.card}>
@@ -33,25 +33,21 @@ export function SettingsScreen() {
         <Text style={styles.meta}>Quiet hours: {data.business.quietHours}</Text>
       </View>
 
-      <SectionHeader title="Management" caption="MVP navigation for operational screens." />
+      <SectionHeader title="Management" caption="Trucks, contacts, events and paperwork." />
       <SettingsLink label="Manage Trucks" onPress={() => navigation.navigate('ManageTrucks')} />
       <SettingsLink label="Contacts" onPress={() => navigation.navigate('Contacts')} />
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
-      <SettingsLink label="Manage Jurisdictions" onPress={() => {}} helper="Placeholder for future admin-backed jurisdiction management." />
-      <SettingsLink label="Manage Users / Team" onPress={() => {}} helper="Roles already supported in the data model." />
+      <SettingsLink label="Readiness Packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
 
-      <SectionHeader title="Notifications" caption="Push reminder structure is scaffolded." />
+      <SectionHeader title="Reminders" caption="Expiration alerts at 60, 30, 14, 7 and 1 day out." />
       <View style={styles.card}>
-        <Text style={styles.value}>{data.business.notificationsEnabled ? 'Push enabled' : 'Push disabled'}</Text>
-        <Text style={styles.meta}>Default escalation: 60, 30, 14, 7, 1, day-of, overdue</Text>
+        <Text style={styles.value}>Coming soon</Text>
+        <Text style={styles.meta}>Until then, the Dashboard and Calendar show everything expiring soon.</Text>
       </View>
 
-      <SectionHeader title="Platform readiness" caption="Future monetization and integrations." />
+      <SectionHeader title="Account" caption="Where your data lives." />
       <View style={styles.card}>
         <Text style={styles.meta}>Cloud sync: {isSupabaseConfigured() ? 'On' : 'Off (demo mode)'}</Text>
-        <Text style={styles.meta}>Billing: placeholder only</Text>
-        <Text style={styles.meta}>SMS reminders: reserved for paid plans later</Text>
-        <Text style={styles.meta}>Data export: placeholder only</Text>
       </View>
 
       {saveError ? <Text style={[styles.meta, { color: colors.danger }]}>Sync problem: {saveError}</Text> : null}

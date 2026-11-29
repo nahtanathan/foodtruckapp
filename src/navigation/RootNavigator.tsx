@@ -11,6 +11,10 @@ import { RequirementDetailScreen } from '../screens/checklist/RequirementDetailS
 import { DocumentsScreen } from '../screens/documents/DocumentsScreen';
 import { DocumentDetailScreen } from '../screens/documents/DocumentDetailScreen';
 import { UploadDocumentScreen } from '../screens/documents/UploadDocumentScreen';
+import { EditAppointmentScreen } from '../screens/calendar/EditAppointmentScreen';
+import { EditEventScreen } from '../screens/events/EditEventScreen';
+import { PacketScreen } from '../screens/events/PacketScreen';
+import { EditContactScreen } from '../screens/contacts/EditContactScreen';
 import { CalendarScreen } from '../screens/calendar/CalendarScreen';
 import { AppointmentDetailScreen } from '../screens/calendar/AppointmentDetailScreen';
 import { EventsScreen } from '../screens/events/EventsScreen';
@@ -108,6 +112,10 @@ export function RootNavigator() {
         <Stack.Screen name="Contacts" component={ContactsScreen} />
         <Stack.Screen name="ManageTrucks" component={ManageTrucksScreen} />
         <Stack.Screen name="EditTruck" component={EditTruckScreen} />
+        <Stack.Screen name="EditAppointment" component={EditAppointmentScreen} />
+        <Stack.Screen name="EditEvent" component={EditEventScreen} />
+        <Stack.Screen name="EditContact" component={EditContactScreen} />
+        <Stack.Screen name="Packet" component={PacketScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

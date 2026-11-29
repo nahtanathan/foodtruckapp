@@ -5,11 +5,12 @@ import { Contact } from '../../types/models';
 
 type ContactRowProps = {
   contact: Contact;
+  onEdit?: () => void;
 };
 
-export function ContactRow({ contact }: ContactRowProps) {
+export function ContactRow({ contact, onEdit }: ContactRowProps) {
   return (
-    <View style={styles.card}>
+    <Pressable disabled={!onEdit} onPress={onEdit} style={styles.card}>
       <View style={styles.row}>
         <View style={styles.copy}>
           <Text style={styles.title}>{contact.organization}</Text>
@@ -17,9 +18,13 @@ export function ContactRow({ contact }: ContactRowProps) {
             {contact.name} • {contact.role}
           </Text>
         </View>
-        <View style={styles.iconWrap}>
+        <Pressable
+          disabled={!contact.phone}
+          onPress={() => Linking.openURL(`tel:${contact.phone.replace(/[^0-9+]/g, '')}`)}
+          style={styles.iconWrap}
+        >
           <Ionicons color={colors.info} name="call-outline" size={18} />
-        </View>
+        </Pressable>
       </View>
       <Text style={styles.meta}>{contact.phone}</Text>
       {contact.email ? <Text style={styles.meta}>{contact.email}</Text> : null}
@@ -30,7 +35,7 @@ export function ContactRow({ contact }: ContactRowProps) {
           <Text style={styles.link}>{contact.website}</Text>
         </Pressable>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 

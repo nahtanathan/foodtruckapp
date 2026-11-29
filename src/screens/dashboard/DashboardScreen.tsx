@@ -65,8 +65,8 @@ export function DashboardScreen() {
       />
 
       <View style={styles.actionGrid}>
-        <ActionCard icon="cloud-upload-outline" label="Add Document" onPress={() => navigation.navigate('Documents')} />
-        <ActionCard icon="calendar-outline" label="Schedule Appointment" onPress={() => navigation.navigate('Calendar')} />
+        <ActionCard icon="cloud-upload-outline" label="Add Document" onPress={() => navigation.navigate('UploadDocument')} />
+        <ActionCard icon="calendar-outline" label="Schedule Appointment" onPress={() => navigation.navigate('EditAppointment')} />
         <ActionCard icon="briefcase-outline" label="Generate Packet" onPress={() => navigation.navigate('Events')} />
         <ActionCard icon="add-circle-outline" label="Add Truck" onPress={() => navigation.navigate('ManageTrucks')} />
       </View>
@@ -139,13 +139,13 @@ export function DashboardScreen() {
       ))}
 
       <Pressable
-        onPress={() => Alert.alert('Packet Generator', 'Packet generation is scaffolded here and ready for PDF export later.')}
+        onPress={() => navigation.navigate('Packet')}
         style={styles.card}
       >
         <Text style={styles.cardEyebrow}>Packet Generator</Text>
-        <Text style={styles.cardTitle}>Fire Inspection Packet</Text>
+        <Text style={styles.cardTitle}>Inspection Readiness Packet</Text>
         <Text style={styles.cardBody}>
-          Combine the business license, health permit, fire certificate, tag photos, insurance COI, truck photo, and setup notes into one review packet.
+          Every permit, certificate and tag on file in one printable list, ready to show an inspector.
         </Text>
       </Pressable>
     </Screen>

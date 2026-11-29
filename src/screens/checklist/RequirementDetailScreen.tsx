@@ -144,6 +144,12 @@ export function RequirementDetailScreen() {
         >
           <Text style={styles.actionText}>Upload Proof</Text>
         </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('EditAppointment', { requirementId: requirement.id })}
+          style={styles.actionButton}
+        >
+          <Text style={styles.actionText}>Schedule Appointment</Text>
+        </Pressable>
         <Pressable onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })} style={styles.actionButton}>
           <Text style={styles.actionText}>Mark In Progress</Text>
         </Pressable>
