@@ -43,14 +43,14 @@ test('calendar opens on the current month with seven columns', async ({ page }) 
 
 test('mark a checklist item complete', async ({ page }) => {
   await tap(page, 'Details', true);
-  await tap(page, 'Mark Complete');
+  await tap(page, 'I have this');
   await expect(page.getByText('Marked complete').filter({ visible: true })).toBeVisible();
 });
 
 test('schedule an appointment', async ({ page }) => {
   await tap(page, 'Calendar', true);
   await tap(page, 'Schedule', true);
-  await fill(page, 'What is it?', 'Hoover fire inspection');
+  await fill(page, 'What is it? (optional)', 'Hoover fire inspection');
   await page.getByLabel('Date', { exact: true }).filter({ visible: true }).fill(isoDaysFromNow(5));
   await tap(page, 'Save appointment');
   await expect(page.getByText('Hoover fire inspection').filter({ visible: true }).first()).toBeVisible();

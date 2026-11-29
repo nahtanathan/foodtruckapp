@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isDone, sortByPriority } from '../../lib/compliance';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ProgressCard } from '../../components/cards/ProgressCard';
@@ -12,28 +13,37 @@ import { checklistSegments } from '../../constants/statuses';
 import { useAppState } from '../../core/AppProvider';
 
 const segmentCategoryMap = {
+  All: [] as string[],
   Startup: ['Startup', 'City License', 'Commissary', 'Tax/Revenue', 'Vehicle'],
   'Fire Inspection': ['Fire Inspection', 'Equipment'],
   'Health Inspection': ['Health Inspection', 'County Requirement'],
   Renewal: ['Renewal', 'Insurance'],
   Event: ['Event'],
-} as const;
+};
+const segments = ['All', ...checklistSegments] as const;
+type Segment = (typeof segments)[number];
 
 export function ChecklistScreen() {
   const navigation = useNavigation<any>();
   const { data, scopedRequirements, selectedTruckId, setSelectedTruckId } = useAppState();
-  const [segment, setSegment] = useState<(typeof checklistSegments)[number]>('Startup');
+  const [segment, setSegment] = useState<Segment>('All');
+  const [showLawNote, setShowLawNote] = useState(false);
 
-  const filteredRequirements = scopedRequirements.filter((requirement) =>
-    segmentCategoryMap[segment].includes(requirement.category as never),
+  const filteredRequirements = sortByPriority(
+    segment === 'All'
+      ? scopedRequirements
+      : scopedRequirements.filter((requirement) => (segmentCategoryMap[segment] as readonly string[]).includes(requirement.category)),
   );
-  const completed = filteredRequirements.filter((item) => item.status === 'Valid' || item.status === 'Complete').length;
+  const todo = filteredRequirements.filter((item) => !isDone(item));
+  const done = filteredRequirements.filter((item) => isDone(item));
+  const completed = done.length;
+  const truckLabel = (id?: string) => data.trucks.find((truck) => truck.id === id)?.name;
 
   return (
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Checklist</Text>
-        <Text style={styles.subtitle}>Everything you need to operate legally, grouped by type.</Text>
+        <Text style={styles.subtitle}>Everything you need to operate legally, most important first.</Text>
         <TruckSwitcher
           onSelect={setSelectedTruckId}
           selectedTruckId={selectedTruckId}
@@ -42,46 +52,49 @@ export function ChecklistScreen() {
       </View>
 
       <View style={styles.segmentRow}>
-        {checklistSegments.map((item) => (
+        {segments.map((item) => (
           <FilterChip key={item} active={item === segment} label={item} onPress={() => setSegment(item)} />
         ))}
       </View>
 
-      <ProgressCard completed={completed} label={`${segment} progress`} total={filteredRequirements.length} />
+      <ProgressCard completed={completed} label={segment === 'All' ? 'Done so far' : `${segment} done`} total={filteredRequirements.length} />
 
-      <View style={styles.tipCard}>
-        {new Date() < new Date('2027-07-01T00:00:00') ? (
-          <>
-            <Text style={styles.tipTitle}>Alabama rules change Jan 1, 2027</Text>
+      {new Date() < new Date('2027-07-01T00:00:00') ? (
+        <Pressable accessibilityRole="button" onPress={() => setShowLawNote((value) => !value)} style={styles.tipCard}>
+          <Text style={styles.tipTitle}>Alabama rules change Jan 1, 2027 {showLawNote ? '▴' : '▾'}</Text>
+          {showLawNote ? (
             <Text style={styles.tipBody}>
               Under Act 2026-398, one health inspection from your commissary's county and one fire inspection will be
               accepted statewide, so cities and counties can't require their own repeat inspections. City business
               licenses and local rules still apply.
             </Text>
-          </>
-        ) : (
-          <>
-            <Text style={styles.tipTitle}>Tip</Text>
-            <Text style={styles.tipBody}>
-              Start with anything marked missing or expiring soon. Those raise your score the most.
-            </Text>
-          </>
-        )}
-      </View>
+          ) : null}
+        </Pressable>
+      ) : null}
 
-      <SectionHeader title={`${segment} Requirements`} caption="Tap any row for detail, documents, and scheduling actions." />
-      {filteredRequirements.map((requirement) => (
+      {todo.length ? <SectionHeader title={`To do (${todo.length})`} caption="Top of the list is what stops you operating first." /> : null}
+      {todo.map((requirement) => (
         <RequirementRow
           key={requirement.id}
           onPress={() => navigation.navigate('RequirementDetail', { requirementId: requirement.id })}
           requirement={requirement}
-          truckLabel={data.trucks.find((truck) => truck.id === requirement.truckId)?.name}
+          truckLabel={truckLabel(requirement.truckId)}
+        />
+      ))}
+
+      {done.length ? <SectionHeader title={`Done (${done.length})`} /> : null}
+      {done.map((requirement) => (
+        <RequirementRow
+          key={requirement.id}
+          onPress={() => navigation.navigate('RequirementDetail', { requirementId: requirement.id })}
+          requirement={requirement}
+          truckLabel={truckLabel(requirement.truckId)}
         />
       ))}
 
       {!filteredRequirements.length ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>No requirements in this segment for the current truck scope.</Text>
+          <Text style={styles.emptyText}>Nothing here for this truck.</Text>
         </View>
       ) : null}
     </Screen>

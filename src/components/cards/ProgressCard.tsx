@@ -21,7 +21,6 @@ export function ProgressCard({ completed, label, total }: ProgressCardProps) {
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${progress * 100}%` }]} />
       </View>
-      <Text style={styles.caption}>Use the truck picker above to see one truck at a time.</Text>
     </View>
   );
 }

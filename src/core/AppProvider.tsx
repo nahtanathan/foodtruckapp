@@ -42,6 +42,9 @@ type AppContextValue = {
   saveTruck: (values: Partial<Truck>, truckId?: string) => void;
   updateBusiness: (patch: Partial<AppSeed['business']>) => void;
   updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
+  markHave: (requirementIds: string[]) => void;
+  justOnboarded: boolean;
+  clearJustOnboarded: () => void;
   addDocument: (document: DocumentRecord) => void;
   saveRecord: <K extends RecordKey>(key: K, record: RecordOf<K>) => void;
   deleteRecord: (key: RecordKey, id: string) => void;
@@ -78,6 +81,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [selectedTruckId, setSelectedTruckId] = useState<TruckScope>('all');
+  const [justOnboarded, setJustOnboarded] = useState(false);
   const dataRef = useRef<AppSeed>(data);
   const toast = useToast();
 
@@ -153,6 +157,11 @@ export function AppProvider({ children }: PropsWithChildren) {
   const finishOnboarding = useCallback(
     async (input: Omit<OnboardingInput, 'userId' | 'email'>) => {
       if (!supabase || !session) {
+        // Preview without a database: build the real starter checklist in memory.
+        const workspace = createWorkspace({ ...input, userId: 'preview_user', email: 'preview@example.com' });
+        dataRef.current = workspace;
+        setData(workspace);
+        setJustOnboarded(true);
         setStatus('ready');
         return;
       }
@@ -160,6 +169,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       dataRef.current = workspace;
       setData(workspace);
       await persist(workspace);
+      setJustOnboarded(true);
       setStatus('ready');
       void requestReminderPermission();
     },
@@ -209,6 +219,23 @@ export function AppProvider({ children }: PropsWithChildren) {
       }));
     },
     [update],
+  );
+
+  const markHave = useCallback(
+    (requirementIds: string[]) => {
+      if (!requirementIds.length) return;
+      const now = new Date().toISOString();
+      toast(requirementIds.length === 1 ? 'Marked as done' : `${requirementIds.length} items marked as done`);
+      update((current) => ({
+        ...current,
+        requirements: current.requirements.map((requirement) =>
+          requirementIds.includes(requirement.id)
+            ? { ...requirement, status: 'Complete', lastCompletedDate: now, updatedAt: now }
+            : requirement,
+        ),
+      }));
+    },
+    [toast, update],
   );
 
   const addDocument = useCallback(
@@ -347,6 +374,9 @@ export function AppProvider({ children }: PropsWithChildren) {
       saveTruck,
       updateBusiness,
       updateRequirement,
+      markHave,
+      justOnboarded,
+      clearJustOnboarded: () => setJustOnboarded(false),
       addDocument,
       removeDocument,
       saveRecord,
@@ -362,7 +392,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement],
+    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, markHave, justOnboarded],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

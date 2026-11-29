@@ -23,6 +23,7 @@ import { ContactsScreen } from '../screens/contacts/ContactsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { ManageTrucksScreen } from '../screens/trucks/ManageTrucksScreen';
 import { EditTruckScreen } from '../screens/trucks/EditTruckScreen';
+import { QuickStartScreen } from '../screens/onboarding/QuickStartScreen';
 import { OnboardingScreen } from '../screens/onboarding/OnboardingScreen';
 import { colors } from '../constants/colors';
 import { useAppState } from '../core/AppProvider';
@@ -76,9 +77,13 @@ function MainTabs() {
 }
 
 export function RootNavigator() {
-  const { hasCompletedOnboarding, status } = useAppState();
+  const { hasCompletedOnboarding, justOnboarded, status } = useAppState();
 
-  const initialRoute = useMemo(() => (hasCompletedOnboarding ? 'MainTabs' : 'Onboarding'), [hasCompletedOnboarding]);
+  const initialRoute = useMemo(
+    () => (!hasCompletedOnboarding ? 'Onboarding' : justOnboarded ? 'QuickStart' : 'MainTabs'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasCompletedOnboarding],
+  );
 
   if (status === 'loading') {
     return (
@@ -102,6 +107,7 @@ export function RootNavigator() {
         }}
       >
         {!hasCompletedOnboarding ? <Stack.Screen name="Onboarding" component={OnboardingScreen} /> : null}
+        {justOnboarded ? <Stack.Screen name="QuickStart" component={QuickStartScreen} /> : null}
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="RequirementDetail" component={RequirementDetailScreen} />
         <Stack.Screen name="DocumentDetail" component={DocumentDetailScreen} />
