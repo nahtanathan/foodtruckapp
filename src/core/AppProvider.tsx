@@ -43,9 +43,11 @@ type AppContextValue = {
   completeOnboarding: () => void;
   reopenOnboarding: () => void;
   finishOnboarding: (input: Omit<OnboardingInput, 'userId' | 'email'>) => Promise<void>;
-  saveTruck: (values: Partial<Truck>, truckId?: string) => void;
+  /** Returns the new truck's id when adding. */
+  saveTruck: (values: Partial<Truck>, truckId?: string) => string | undefined;
   updateBusiness: (patch: Partial<AppSeed['business']>) => void;
   updateServiceArea: (places: Jurisdiction[]) => void;
+  removeTruck: (truckId: string) => void;
   updateRequirement: (requirementId: string, patch: Partial<Requirement>) => void;
   markHave: (requirementIds: string[]) => void;
   justOnboarded: boolean;
@@ -217,6 +219,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const saveTruck = useCallback(
     (values: Partial<Truck>, truckId?: string) => {
+      const newTruck = truckId ? null : createTruck(dataRef.current.business.id, values);
       update((current) => {
         if (truckId) {
           toast(values.active === false ? 'Truck archived' : values.active === true && Object.keys(values).length === 1 ? 'Truck restored' : 'Truck saved');
@@ -225,7 +228,7 @@ export function AppProvider({ children }: PropsWithChildren) {
             trucks: current.trucks.map((truck) => (truck.id === truckId ? { ...truck, ...values } : truck)),
           };
         }
-        const truck = createTruck(current.business.id, values);
+        const truck = newTruck!;
         const withTruck = { ...current, trucks: [...current.trucks, truck] };
         const { requirements } = syncRequirements(withTruck, getRules());
         toast(`${truck.name} added with its own checklist`);
@@ -235,8 +238,29 @@ export function AppProvider({ children }: PropsWithChildren) {
           requirements,
         };
       });
+      return newTruck?.id;
     },
     [update],
+  );
+
+  // For a truck added by mistake: removes it and its checklist items (only offered when nothing is attached).
+  const removeTruck = useCallback(
+    (truckId: string) => {
+      const name = dataRef.current.trucks.find((truck) => truck.id === truckId)?.name ?? 'Truck';
+      setSelectedTruckId((current) => (current === truckId ? 'all' : current));
+      toast(`${name} removed`);
+      update((current) => {
+        const { [truckId]: _removed, ...truckJurisdictionIds } = current.truckJurisdictionIds;
+        return {
+          ...current,
+          trucks: current.trucks.filter((truck) => truck.id !== truckId),
+          truckJurisdictionIds,
+          requirements: current.requirements.filter((item) => item.truckId !== truckId),
+          events: current.events.map((event) => ({ ...event, assignedTruckIds: event.assignedTruckIds.filter((id) => id !== truckId) })),
+        };
+      });
+    },
+    [toast, update],
   );
 
   const updateRequirement = useCallback(
@@ -396,8 +420,10 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const scoped = useMemo(() => {
     const all = selectedTruckId === 'all';
+    // Archived trucks drop out of every list, score and "do this next" right away.
+    const archived = new Set(data.trucks.filter((truck) => !truck.active).map((truck) => truck.id));
     const forTruck = <T extends { truckId?: string }>(items: T[]) =>
-      all ? items : items.filter((item) => !item.truckId || item.truckId === selectedTruckId);
+      items.filter((item) => !item.truckId || (!archived.has(item.truckId) && (all || item.truckId === selectedTruckId)));
     return {
       scopedRequirements: forTruck(data.requirements),
       scopedDocuments: forTruck(data.documents),
@@ -431,6 +457,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       updateBusiness,
       updateRequirement,
       updateServiceArea,
+      removeTruck,
       markHave,
       justOnboarded,
       clearJustOnboarded: () => setJustOnboarded(false),
@@ -449,7 +476,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, updateServiceArea, markHave, justOnboarded],
+    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, updateServiceArea, removeTruck, markHave, justOnboarded],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

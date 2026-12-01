@@ -25,7 +25,7 @@ const statuses: EventStatus[] = ['Planned', 'Confirmed', 'Needs Documents', 'Rea
 export function EditEventScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { data, saveRecord, deleteRecord } = useAppState();
+  const { data, saveRecord, deleteRecord, selectedTruckId } = useAppState();
   const existing = data.events.find((item) => item.id === route.params?.eventId);
 
   const [name, setName] = useState(existing?.name ?? '');
@@ -35,7 +35,8 @@ export function EditEventScreen() {
   const [endDate, setEndDate] = useState(toDateText(existing?.endTime));
   const [endTime, setEndTime] = useState(existing?.endTime ? toTime24Text(existing.endTime) : '');
   const [truckIds, setTruckIds] = useState<string[]>(
-    existing?.assignedTruckIds ?? data.trucks.filter((truck) => truck.active).slice(0, 1).map((truck) => truck.id),
+    existing?.assignedTruckIds ??
+      (selectedTruckId !== 'all' ? [selectedTruckId] : data.trucks.filter((truck) => truck.active).slice(0, 1).map((truck) => truck.id)),
   );
   const [status, setStatus] = useState<EventStatus>(existing?.status ?? 'Planned');
   const [coi, setCoi] = useState(existing?.insuranceCoiRequired ?? true);

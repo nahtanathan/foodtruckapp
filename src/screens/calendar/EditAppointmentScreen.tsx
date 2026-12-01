@@ -33,7 +33,7 @@ const statuses: AppointmentStatus[] = [
 export function EditAppointmentScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { data, saveRecord, deleteRecord, updateRequirement } = useAppState();
+  const { data, saveRecord, deleteRecord, updateRequirement, selectedTruckId } = useAppState();
 
   const existing = data.appointments.find((item) => item.id === route.params?.appointmentId);
   const requirement = data.requirements.find(
@@ -50,7 +50,9 @@ export function EditAppointmentScreen() {
           : 'Fire Inspection'),
   );
   const [status, setStatus] = useState<AppointmentStatus>(existing?.status ?? 'Appointment Requested');
-  const [truckId, setTruckId] = useState<string | undefined>(existing?.truckId ?? requirement?.truckId);
+  const [truckId, setTruckId] = useState<string | undefined>(
+    existing?.truckId ?? requirement?.truckId ?? (selectedTruckId !== 'all' ? selectedTruckId : undefined),
+  );
   const [agency, setAgency] = useState(existing?.agency ?? requirement?.sourceAgency ?? '');
   const [location, setLocation] = useState(existing?.location ?? '');
   const [date, setDate] = useState(toDateText(existing?.startTime));

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../components/ui/Screen';
@@ -10,12 +10,33 @@ import { sortByPriority } from '../../lib/compliance';
 /** Right after setup: tick off everything you already have in one go instead of one item at a time. */
 export function QuickStartScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  // Opened for one truck (after adding a truck later), or for the whole business right after setup.
+  const forTruckId: string | undefined = route.params?.truckId;
   const { data, markHave, clearJustOnboarded } = useAppState();
-  const items = useMemo(() => sortByPriority(data.requirements.filter((item) => item.status !== 'Not Applicable')), [data.requirements]);
+  const forTruck = data.trucks.find((truck) => truck.id === forTruckId);
+  const archived = new Set(data.trucks.filter((truck) => !truck.active).map((truck) => truck.id));
+  const items = useMemo(
+    () =>
+      sortByPriority(
+        data.requirements.filter(
+          (item) =>
+            item.status !== 'Not Applicable' &&
+            !item.eventId &&
+            (forTruckId ? item.truckId === forTruckId : !item.truckId || !archived.has(item.truckId)),
+        ),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.requirements, data.trucks, forTruckId],
+  );
   const [have, setHave] = useState<string[]>([]);
 
   const finish = (ids: string[]) => {
     markHave(ids);
+    if (forTruckId) {
+      navigation.goBack();
+      return;
+    }
     navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
     clearJustOnboarded();
   };
@@ -24,7 +45,7 @@ export function QuickStartScreen() {
   return (
     <Screen padded>
       <View style={{ gap: 8 }}>
-        <Text style={styles.title}>What do you already have?</Text>
+        <Text style={styles.title}>{forTruck ? `What does ${forTruck.name} already have?` : 'What do you already have?'}</Text>
         <Text style={styles.subtitle}>
           Tap everything that's already done. We'll walk you through the rest, most important first.
         </Text>
@@ -44,7 +65,7 @@ export function QuickStartScreen() {
             <Ionicons color={on ? colors.success : colors.textMuted} name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.rowTitle}>{item.title}</Text>
-              {truck ? <Text style={styles.rowMeta}>{truck}</Text> : null}
+              {truck && !forTruckId ? <Text style={styles.rowMeta}>{truck}</Text> : null}
             </View>
           </Pressable>
         );

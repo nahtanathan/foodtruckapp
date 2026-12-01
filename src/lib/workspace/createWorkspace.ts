@@ -27,7 +27,8 @@ export type OnboardingInput = {
   fullName: string;
   phone: string;
   businessName: string;
-  truckName: string;
+  /** Optional: setup now adds the first truck as its own step. */
+  truckName?: string;
   /** Counties and cities picked in setup (states are added automatically). */
   places: Jurisdiction[];
   questionnaire: QuestionnaireAnswers;
@@ -66,7 +67,7 @@ export function mergePlaces(existing: Jurisdiction[], added: Jurisdiction[]) {
 export function createWorkspace(input: OnboardingInput): AppSeed {
   const now = new Date().toISOString();
   const businessId = newId('business');
-  const truck = createTruck(businessId, { name: input.truckName });
+  const firstTrucks = input.truckName?.trim() ? [createTruck(businessId, { name: input.truckName.trim() })] : [];
   const places = withStates(input.places);
   const placeIds = places.map((place) => place.id);
 
@@ -94,13 +95,13 @@ export function createWorkspace(input: OnboardingInput): AppSeed {
     members: [
       { id: newId('member'), businessId, userId: input.userId, role: 'Owner', status: 'active', createdAt: now },
     ],
-    trucks: [truck],
+    trucks: firstTrucks,
     jurisdictions: mergePlaces(launchJurisdictions, places),
     businessJurisdictionIds: placeIds,
-    truckJurisdictionIds: { [truck.id]: placeIds },
+    truckJurisdictionIds: Object.fromEntries(firstTrucks.map((truck) => [truck.id, placeIds])),
     questionnaire: input.questionnaire,
     requirementTemplates: [],
-    requirements: buildRequirements(getRules(), businessId, [truck.id], places, input.questionnaire),
+    requirements: buildRequirements(getRules(), businessId, firstTrucks.map((truck) => truck.id), places, input.questionnaire),
     documents: [],
     appointments: [],
     events: [],

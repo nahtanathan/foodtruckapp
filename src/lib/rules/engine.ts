@@ -125,6 +125,7 @@ export function syncRequirements(data: AppSeed, rules: Rule[]): { requirements: 
   const now = new Date().toISOString();
 
   const requirements = data.requirements.map((item) => ({ ...item }));
+  const archivedIds = new Set(data.trucks.filter((truck) => !truck.active).map((truck) => truck.id));
   const claimed = new Set<string>(); // requirement ids matched to a desired slot
 
   const desired = instances.flatMap((instance) =>
@@ -136,7 +137,7 @@ export function syncRequirements(data: AppSeed, rules: Rule[]): { requirements: 
   for (const { instance, truckId } of desired) {
     const fields = ruleFields(instance);
     const ruleIdOf = (key?: string) => key?.split('@')[0];
-    const free = (item: Requirement) => !claimed.has(item.id) && !item.eventId;
+    const free = (item: Requirement) => !claimed.has(item.id) && !item.eventId && !(item.truckId && archivedIds.has(item.truckId));
     const match =
       // 1. Same rule, same truck.
       requirements.find((item) => free(item) && item.ruleKey === instance.key && item.truckId === truckId) ??
@@ -185,8 +186,11 @@ export function syncRequirements(data: AppSeed, rules: Rule[]): { requirements: 
   }
 
   // Items from rules that no longer apply: retire them unless they're already done.
+  // Archived trucks keep their items untouched so restoring a truck brings everything back as it was.
+  const archived = new Set(data.trucks.filter((truck) => !truck.active).map((truck) => truck.id));
   for (const item of requirements) {
     if (claimed.has(item.id) || !item.ruleKey || item.status === 'Not Applicable') continue;
+    if (item.truckId && archived.has(item.truckId)) continue;
     if (!isDone(item.status)) {
       item.status = 'Not Applicable';
       item.notes = 'No longer required by current rules.';
