@@ -96,7 +96,9 @@ export function findDates(rawLine: string): FoundDate[] {
 }
 
 const EXPIRES = /(expir|\bexp\b|\bexp\.|\bexps?\s*date|valid\s*(thru|through|until|till|to)\b|good\s*(thru|through|until)|renew(al)?\s*(by|date|due|on)|\bdue\s*date|next\s*(inspection|service|due|test)|\bends?\b|\bthru\b|\buntil\b|end\s*date|to\s*date)/i;
-const ISSUED = /(issue|issued|effective|\beff\b|\beff\.|inspect(ed|ion)?\s*date|date\s*(of\s*)?(inspection|service)|serviced|service\s*date|start\s*date|from\s*date|approved\s*(on|date)?|date\s*approved|\bdate\b\s*:?$|^\s*date\b)/i;
+const ISSUED = /(issue|issued|effective|\beff\b|\beff\.|inspect(ed|ion)?\s*date|date\s*(of\s*)?(inspection|service)|serviced|service\s*date|start\s*date|from\s*date|approved\s*(on|date)?|date\s*approved|registration\s*date|inspected)/i;
+// A bare "Date:" counts as the issue date only when nothing more specific is on the line.
+const PLAIN_DATE = /\bdate\b/i;
 const IGNORE = /(birth|\bdob\b|printed|print date|page\s+\d)/i;
 
 type Labeled = { iso: string; kind: 'issue' | 'expire' | 'unknown'; pair?: number };
@@ -106,7 +108,7 @@ function labelFor(text: string): Labeled['kind'] {
   if (IGNORE.test(text)) return 'unknown';
   const exp = text.search(EXPIRES);
   const iss = text.search(ISSUED);
-  if (exp === -1 && iss === -1) return 'unknown';
+  if (exp === -1 && iss === -1) return PLAIN_DATE.test(text) ? 'issue' : 'unknown';
   if (exp === -1) return 'issue';
   if (iss === -1) return 'expire';
   // Both words before the date: the one closest to the date wins.
@@ -136,8 +138,13 @@ function collectDates(lines: string[]): Labeled[] {
       let kind = labelFor(line.slice(start, date.index));
       if (kind === 'unknown' && position === 0) {
         // Label on the row above ("Expiration Date" / "06/30/2027"), as long as that row has no date of its own.
-        const previous = lines[row - 1] ?? '';
-        if (!findDates(previous).length && previous.length < 60) kind = labelFor(previous);
+        // Skip stray rows (a letter from a stamp or watermark) between the label and the date.
+        for (let back = 1; back <= 3 && kind === 'unknown'; back += 1) {
+          const previous = (lines[row - back] ?? '').trim();
+          if (previous.length < 3) continue;
+          if (!findDates(previous).length && previous.length < 60) kind = labelFor(previous);
+          break;
+        }
       }
       result.push({ iso: date.iso, kind });
     });
@@ -189,15 +196,21 @@ export function pickDates(lines: string[], today = new Date()) {
   return { issueDate, expirationDate };
 }
 
+const GENERIC_CERTIFICATE: [DocumentType, RegExp] = ['Certificate', /certificate|certif(y|ied|ication)/i];
+const GENERIC_PERMIT: [DocumentType, RegExp] = ['Permit', /\bpermit\b/i];
+const GENERIC = new Set([GENERIC_CERTIFICATE[1], GENERIC_PERMIT[1]]);
+
 const TYPE_RULES: Array<[DocumentType, RegExp]> = [
+  ['Permit', /vendor permit|food truck permit|mobile food truck permit|event (food )?permit/i],
+  ['Certificate', /fire inspection|certificate of inspection|inspection certificate/i],
   ['Insurance COI', /certificate of (liability )?insurance|\bacord\b|additional insured|insurer [a-f]\b|policy (number|eff|exp)|general liability/i],
   ['Commissary Agreement', /commissary/i],
   ['Fire Tag', /extinguisher|suppression system|\bansul\b|hydrostatic|nfpa\s*1[07]\b|kitchen hood (system|service)/i],
   ['Inspection Report', /inspection report|report of inspection|inspection results?|violations? (observed|found|cited)|corrective action|food establishment inspection|inspection score/i],
-  ['Health Permit', /(health (department|dept|permit)|department of health|public health|environmental (health|services)|food (and|&) lodging|food service (permit|establishment)|mobile food (unit|establishment|vendor|service)|food establishment permit|permit to operate a food)/i],
+  ['Health Permit', /(health (department|dept|permit)|department of health|public health|environmental (health|services)|food (and|&) lodging|food service (permit|establishment)|mobile food (unit|establishment|service)|food establishment permit|permit to operate a food)/i],
   ['Business License', /business license|privilege license|license to (do|conduct) business|city license|occupational license|business tax/i],
-  ['Certificate', /certificate|certif(y|ied|ication)/i],
-  ['Permit', /\bpermit\b/i],
+  GENERIC_CERTIFICATE,
+  GENERIC_PERMIT,
 ];
 
 /** Scores each type: words in the heading (first few rows) count far more than the fine print. Ties go to the earlier rule. */
@@ -207,7 +220,7 @@ export function detectType(textOrLines: string | string[]): DocumentType | undef
   let bestScore = 0;
   for (const [type, pattern] of TYPE_RULES) {
     // "Certificate" and "Permit" are catch-alls, so they only win when nothing more specific shows up.
-    const weight = type === 'Certificate' || type === 'Permit' ? 0.5 : 1;
+    const weight = GENERIC.has(pattern) ? 0.5 : 1;
     const score = weight * lines.reduce((sum, line, index) => (pattern.test(line) ? sum + (index < 6 ? 5 : 1) : sum), 0);
     if (score > bestScore) {
       best = type;
@@ -249,7 +262,13 @@ export function detectTruck(text: string, trucks: ScanTruck[]) {
     const vin = squash(truck.vin ?? '');
     const plate = squash((truck.licensePlate ?? '').replace(/^[A-Z]{2}\s+/i, ''));
     const unit = squash(truck.unitNumber ?? '');
-    return (vin.length >= 11 && haystack.includes(vin)) || (plate.length >= 5 && haystack.includes(plate)) || (unit.length >= 4 && haystack.includes(unit));
+    const name = squash(truck.name);
+    return (
+      (vin.length >= 11 && haystack.includes(vin)) ||
+      (plate.length >= 5 && haystack.includes(plate)) ||
+      (unit.length >= 4 && haystack.includes(unit)) ||
+      (name.length >= 8 && haystack.includes(name))
+    );
   });
   return hits.length === 1 ? hits[0]?.id : undefined;
 }

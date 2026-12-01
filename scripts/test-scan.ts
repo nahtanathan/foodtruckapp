@@ -30,5 +30,10 @@ check('plate', ['Permit', 'Plate 85EV219', 'exp 1-15-27'], { truckId: 'truck_2',
 check('inspection report', ['Food Establishment Inspection Report', 'Date of Inspection: 11/20/2026', 'Score: 96'], { documentType: 'Inspection Report', issueDate: '2026-11-20', expirationDate: undefined });
 check('dob ignored', ['Food Handler Certificate', 'Name: Morgan Reed  DOB: 04/02/1990', 'Issued 5 Jan 2026  Expires 5 Jan 2029'], { documentType: 'Certificate', issueDate: '2026-01-05', expirationDate: '2029-01-05' });
 check('nothing', ['hello world'], { documentType: undefined, expirationDate: undefined });
+check('label above with noise rows', ['MOBILE FOOD VENDOR PERMIT', 'Effective Date', 'S', '12/01/2026', 'E', 'Expiration Date', '12/13/2026'],
+  { documentType: 'Permit', issueDate: '2026-12-01', expirationDate: '2026-12-13' });
+check('fire certificate mentioning extinguishers', ['Hoover Fire Department', 'Mobile food unit fire inspection', 'CERTIFICATE OF FIRE INSPECTION', 'Inspected for hood suppression', 'and portable extinguishers.', 'Inspection Date   Expires', 'December 1, 2026   December 8, 2026'],
+  { documentType: 'Certificate', issueDate: '2026-12-01', expirationDate: '2026-12-08' });
+check('truck by name', ['Permit', 'Unit: Test Kitchen 1', 'exp 1-15-27'], { expirationDate: '2027-01-15' });
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);
