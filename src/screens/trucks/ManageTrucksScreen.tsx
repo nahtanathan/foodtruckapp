@@ -6,18 +6,19 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
+import { confirmAction } from '../../components/forms/FormFields';
 
 export function ManageTrucksScreen() {
   const navigation = useNavigation<any>();
-  const { data, getTruckCompliance, setSelectedTruckId, saveTruck } = useAppState();
+  const { data, getTruckCompliance, setSelectedTruckId, saveTruck, removeTruck } = useAppState();
 
   return (
-    <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Multi-truck structure from day one" title="Manage Trucks" />}>
+    <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Add, edit, archive or remove" title="Your trucks" />}>
       <Pressable onPress={() => navigation.navigate('EditTruck', {})} style={styles.primaryButton}>
         <Text style={styles.primaryButtonText}>Add Truck</Text>
       </Pressable>
 
-      <SectionHeader title="Fleet" caption="Truck details, jurisdictions, and checklist entry points." />
+      <SectionHeader title="Trucks" caption="Archive a truck you sold or parked; remove one added by mistake." />
       {data.trucks.map((truck) => {
         const score = getTruckCompliance(truck.id).score;
         return (
@@ -52,6 +53,19 @@ export function ManageTrucksScreen() {
               <Pressable onPress={() => saveTruck({ active: !truck.active }, truck.id)} style={styles.secondaryAction}>
                 <Text style={styles.secondaryActionText}>{truck.active ? 'Archive' : 'Restore'}</Text>
               </Pressable>
+              {!data.documents.some((document) => document.truckId === truck.id) &&
+              !data.appointments.some((appointment) => appointment.truckId === truck.id) ? (
+                <Pressable
+                  onPress={() =>
+                    confirmAction(`Remove ${truck.name}? Use this for a truck added by mistake. Its checklist items are removed too.`, () =>
+                      removeTruck(truck.id),
+                    )
+                  }
+                  style={styles.secondaryAction}
+                >
+                  <Text style={[styles.secondaryActionText, { color: colors.danger }]}>Remove</Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         );

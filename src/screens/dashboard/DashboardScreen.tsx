@@ -46,6 +46,7 @@ export function DashboardScreen() {
   const undated = sortByPriority(scopedRequirements.filter(needsExpirationDate));
   const nextAction = [...overdueItems, ...expiringSoon, ...missingByPriority, ...undated][0];
   const upNext = missingByPriority.filter((item) => item !== nextAction).slice(0, 3);
+  const activeTrucks = data.trucks.filter((truck) => truck.active);
   const nextIsUndated = !!nextAction && undated.includes(nextAction);
   const nextActionReason = nextAction
     ? overdueItems.includes(nextAction)
@@ -77,10 +78,21 @@ export function DashboardScreen() {
         />
       </View>
 
+      {!activeTrucks.length ? (
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditTruck', {})} style={styles.card}>
+          <Text style={styles.cardEyebrow}>Add your truck</Text>
+          <Text style={styles.cardTitle}>Add your truck or trailer</Text>
+          <Text style={styles.cardBody}>Health permits, fire inspections and tags are per truck. Add yours to see them.</Text>
+        </Pressable>
+      ) : null}
+
       {nextAction ? (
         <View style={styles.card}>
           <Text style={styles.cardEyebrow}>Do this next</Text>
           <Text style={styles.cardTitle}>{nextAction.title}</Text>
+          {nextAction.truckId && activeTrucks.length > 1 ? (
+            <Text style={styles.cardBody}>For {activeTrucks.find((truck) => truck.id === nextAction.truckId)?.name}</Text>
+          ) : null}
           <Text style={styles.cardBody}>{nextActionReason}</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
             {nextAction.requiredDocumentType || overdueItems.includes(nextAction) ? (

@@ -218,15 +218,31 @@ export function UploadDocumentScreen() {
   };
 
   if (savedTitle) {
-    const next = sortByPriority(
-      data.requirements.filter((item) => needsCopy(item, data.documents)),
-    )[0];
+    // Stay on the same truck: its items and business-wide ones first; only then move to another truck.
+    const archived = new Set(data.trucks.filter((truck) => !truck.active).map((truck) => truck.id));
+    const stillNeeded = sortByPriority(
+      data.requirements.filter(
+        (item) =>
+          needsCopy(item, data.documents) &&
+          (!item.truckId || !archived.has(item.truckId)) &&
+          (selectedTruckId === 'all' || !item.truckId || item.truckId === selectedTruckId),
+      ),
+    );
+    const next =
+      stillNeeded.find((item) => !item.truckId || item.truckId === truckId) ??
+      stillNeeded.find((item) => !truckId || item.truckId !== truckId);
+    const nextTruck = next?.truckId ? data.trucks.find((truck) => truck.id === next.truckId) : undefined;
+    const switchingTruck = !!next?.truckId && !!truckId && next.truckId !== truckId;
     return (
       <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Saved" title="Upload Document" />}>
         <View style={[styles.scanCard, { borderColor: colors.success, flexDirection: 'column', alignItems: 'flex-start' }]}>
           <Text style={[styles.pickTitle, { textAlign: 'left' }]}>Saved {savedTitle}</Text>
           <Text style={styles.scanText}>
-            {next ? `Next most important: ${next.title}. Scan it now while you have your paperwork out?` : "That's everything on your list. Nice work."}
+            {next
+              ? switchingTruck
+                ? `That's everything for ${data.trucks.find((truck) => truck.id === truckId)?.name ?? 'this truck'}. Next up is ${nextTruck?.name}: ${next.title}.`
+                : `Next most important${nextTruck && data.trucks.filter((truck) => truck.active).length > 1 ? ` for ${nextTruck.name}` : ''}: ${next.title}. Scan it now while you have your paperwork out?`
+              : "That's everything on your list. Nice work."}
           </Text>
         </View>
         {next ? (
@@ -235,7 +251,9 @@ export function UploadDocumentScreen() {
             onPress={() => navigation.replace('UploadDocument', { requirementId: next.id })}
             style={styles.saveButton}
           >
-            <Text style={styles.saveText}>Scan next: {next.title}</Text>
+            <Text style={styles.saveText}>
+              {switchingTruck ? `Start on ${nextTruck?.name}` : `Scan next: ${next.title}`}
+            </Text>
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.pickButton}>
@@ -250,7 +268,14 @@ export function UploadDocumentScreen() {
       header={
         <NavHeader
           onBack={() => navigation.goBack()}
-          subtitle={requirement ? `Proof for ${requirement.title}` : replacing ? 'New version' : 'PDF or photo'}
+          subtitle={[
+            requirement ? `Proof for ${requirement.title}` : replacing ? 'New version' : 'PDF or photo',
+            data.trucks.filter((truck) => truck.active).length > 1
+              ? data.trucks.find((truck) => truck.id === truckId)?.name ?? 'Whole business'
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           title="Upload Document"
         />
       }

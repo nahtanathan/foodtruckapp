@@ -78,5 +78,17 @@ const t = s5.requirements.filter((r) => r.title.startsWith('Tuscaloosa'));
 ok('researched county replaces template, keeps Valid', t.length === 1 && t[0]!.title === 'Tuscaloosa County mobile food permit' && t[0]!.status === 'Valid', JSON.stringify(t.map((r) => [r.title, r.status])));
 ok('selectRules sane count', selectRules(seedRules, george, answers).length > 8);
 
+// Archived truck: items left alone, restored truck picks them back up
+{
+  const two = { ...data, trucks: [{ id: 't1', active: true }, { id: 't2', active: true }], requirements: s1.requirements } as unknown as AppSeed;
+  const both = syncRequirements(two, seedRules).requirements;
+  const t2Permit = both.find((r) => r.truckId === 't2' && r.title === 'Hoover mobile food permit')!;
+  t2Permit.status = 'Valid';
+  const t2Open = both.find((r) => r.truckId === 't2' && r.title === 'Hoover business license')!;
+  const parked = syncRequirements({ ...two, trucks: [{ id: 't1', active: true }, { id: 't2', active: false }], requirements: both } as unknown as AppSeed, seedRules);
+  ok('archived truck items untouched', parked.requirements.find((r) => r.id === t2Open.id)!.status === 'Missing' && parked.changes.length === 0, JSON.stringify(parked.changes));
+  const back = syncRequirements({ ...two, requirements: parked.requirements } as unknown as AppSeed, seedRules);
+  ok('restored truck keeps progress, no duplicates', back.requirements.filter((r) => r.truckId === 't2' && r.title === 'Hoover mobile food permit').length === 1 && back.requirements.find((r) => r.id === t2Permit.id)!.status === 'Valid');
+}
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

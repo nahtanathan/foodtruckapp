@@ -1,6 +1,7 @@
 export type RootStackParamList = {
   Onboarding: undefined;
-  QuickStart: undefined;
+  QuickStart: { truckId?: string } | undefined;
+  FirstTruck: undefined;
   MainTabs: undefined;
   RequirementDetail: { requirementId: string };
   DocumentDetail: { documentId: string };

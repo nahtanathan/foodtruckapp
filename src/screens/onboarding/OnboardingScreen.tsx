@@ -31,14 +31,13 @@ export function OnboardingScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [businessName, setBusinessName] = useState('');
-  const [truckName, setTruckName] = useState('');
   const [places, setPlaces] = useState<Jurisdiction[]>([]);
   const [answers, setAnswers] = useState<QuestionnaireAnswers>(emptyQuestionnaire);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
-    if (!businessName.trim() || !truckName.trim()) {
+    if (!businessName.trim()) {
       setError('Add your business name and your first truck.');
       return;
     }
@@ -52,7 +51,6 @@ export function OnboardingScreen() {
       fullName: fullName.trim(),
       phone: phone.trim(),
       businessName: businessName.trim(),
-      truckName: truckName.trim(),
       places,
       questionnaire: { ...answers, multipleCities: places.filter((place) => place.type === 'city').length > 1, eventPermits: answers.temporaryEvents },
     });
@@ -95,7 +93,6 @@ export function OnboardingScreen() {
             <Field label="Your name" onChangeText={setFullName} value={fullName} />
             <Field label="Phone" onChangeText={setPhone} value={phone} />
             <Field label="Business name" onChangeText={setBusinessName} value={businessName} />
-            <Field label="First truck or trailer name" onChangeText={setTruckName} value={truckName} />
           </View>
 
           <View style={styles.card}>
