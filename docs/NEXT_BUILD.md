@@ -2,7 +2,8 @@
 
 Builds are limited (15/month), so changes collect here until there's enough for a build.
 
-## Done, waiting for a build
+## In the Dec 2 build
+(Rule updates approved Dec 2 also live: Pelham + Alabaster fire inspections, Alabama sales tax.)
 - Scanner fixes from the simulation packet (PR #13): "Expiration Date" no longer read as issue date,
   label-above-value works with stray rows, vendor permits / fire inspection certificates typed correctly,
   truck matched by name.
