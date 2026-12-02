@@ -44,7 +44,7 @@ type AppContextValue = {
   reopenOnboarding: () => void;
   finishOnboarding: (input: Omit<OnboardingInput, 'userId' | 'email'>) => Promise<void>;
   /** Returns the new truck's id when adding. */
-  saveTruck: (values: Partial<Truck>, truckId?: string) => string | undefined;
+  saveTruck: (values: Partial<Truck>, truckId?: string, places?: Jurisdiction[]) => string | undefined;
   updateBusiness: (patch: Partial<AppSeed['business']>) => void;
   updateServiceArea: (places: Jurisdiction[]) => void;
   removeTruck: (truckId: string) => void;
@@ -218,23 +218,41 @@ export function AppProvider({ children }: PropsWithChildren) {
   );
 
   const saveTruck = useCallback(
-    (values: Partial<Truck>, truckId?: string) => {
-      const newTruck = truckId ? null : createTruck(dataRef.current.business.id, values);
+    (values: Partial<Truck>, truckId?: string, places?: Jurisdiction[]) => {
+      const fullPlaces = places?.length ? withStates(places) : undefined;
+      const withPlaces = fullPlaces ? { ...values, placeIds: fullPlaces.map((place) => place.id) } : values;
+      const newTruck = truckId ? null : createTruck(dataRef.current.business.id, withPlaces);
+      const unitWord = (kind?: Truck['kind']) => (kind === 'restaurant' ? 'Location' : kind === 'trailer' ? 'Trailer' : 'Truck');
       update((current) => {
+        const jurisdictions = fullPlaces ? mergePlaces(current.jurisdictions, fullPlaces) : current.jurisdictions;
         if (truckId) {
-          toast(values.active === false ? 'Truck archived' : values.active === true && Object.keys(values).length === 1 ? 'Truck restored' : 'Truck saved');
-          return {
+          const before = current.trucks.find((truck) => truck.id === truckId);
+          const word = unitWord(values.kind ?? before?.kind);
+          toast(
+            values.active === false
+              ? `${word} archived`
+              : values.active === true && Object.keys(values).length === 1
+                ? `${word} restored`
+                : `${word} saved`,
+          );
+          const next = {
             ...current,
-            trucks: current.trucks.map((truck) => (truck.id === truckId ? { ...truck, ...values } : truck)),
+            jurisdictions,
+            trucks: current.trucks.map((truck) => (truck.id === truckId ? { ...truck, ...withPlaces } : truck)),
           };
+          // A different kind of unit or a different address means a different set of permits.
+          const permitsChanged =
+            (withPlaces.kind && withPlaces.kind !== (before?.kind ?? 'truck')) ||
+            (withPlaces.placeIds && withPlaces.placeIds.join() !== (before?.placeIds ?? []).join());
+          return permitsChanged ? { ...next, requirements: syncRequirements(next, getRules()).requirements } : next;
         }
         const truck = newTruck!;
-        const withTruck = { ...current, trucks: [...current.trucks, truck] };
+        const withTruck = { ...current, jurisdictions, trucks: [...current.trucks, truck] };
         const { requirements } = syncRequirements(withTruck, getRules());
         toast(`${truck.name} added with its own checklist`);
         return {
           ...withTruck,
-          truckJurisdictionIds: { ...current.truckJurisdictionIds, [truck.id]: current.businessJurisdictionIds },
+          truckJurisdictionIds: { ...current.truckJurisdictionIds, [truck.id]: truck.placeIds ?? current.businessJurisdictionIds },
           requirements,
         };
       });

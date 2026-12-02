@@ -16,15 +16,15 @@ export function EditTruckScreen() {
       header={
         <NavHeader
           onBack={() => navigation.goBack()}
-          subtitle={truck ? 'Edit existing truck' : 'Add new truck'}
-          title={truck ? truck.name : 'Add Truck'}
+          subtitle={truck ? 'Edit details' : 'Each one gets its own permits'}
+          title={truck ? truck.name : 'Add truck, trailer or location'}
         />
       }
     >
       <TruckForm
         initialTruck={truck}
-        onSave={(values) => {
-          const newId = saveTruck(values, truck?.id);
+        onSave={(values, places) => {
+          const newId = saveTruck(values, truck?.id, places);
           if (!truck && newId) navigation.replace('QuickStart', { truckId: newId });
           else navigation.goBack();
         }}

@@ -23,6 +23,8 @@ export type Rule = {
   /** Applies when ANY of these answers is yes. Empty = always. */
   when?: RuleCondition[];
   replaces?: string[];
+  /** Per-unit rules only: which kinds of unit. Unset = trucks and trailers ("mobile"). */
+  units?: Array<'mobile' | 'fixed'>;
   title: string;
   description: string;
   category: RequirementCategory;

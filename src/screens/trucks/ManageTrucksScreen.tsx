@@ -6,6 +6,8 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
+import { Ionicons } from '@expo/vector-icons';
+import { unitIcon } from '../../components/forms/TruckForm';
 import { confirmAction } from '../../components/forms/FormFields';
 
 export function ManageTrucksScreen() {
@@ -13,9 +15,9 @@ export function ManageTrucksScreen() {
   const { data, getTruckCompliance, setSelectedTruckId, saveTruck, removeTruck } = useAppState();
 
   return (
-    <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Add, edit, archive or remove" title="Your trucks" />}>
+    <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Add, edit, archive or remove" title="Trucks & locations" />}>
       <Pressable onPress={() => navigation.navigate('EditTruck', {})} style={styles.primaryButton}>
-        <Text style={styles.primaryButtonText}>Add Truck</Text>
+        <Text style={styles.primaryButtonText}>Add truck, trailer or location</Text>
       </Pressable>
 
       <SectionHeader title="Trucks" caption="Archive a truck you sold or parked; remove one added by mistake." />
@@ -25,9 +27,17 @@ export function ManageTrucksScreen() {
           <View key={truck.id} style={styles.card}>
             <View style={styles.headerRow}>
               <View style={styles.copy}>
-                <Text style={styles.title}>{truck.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons color={colors.textSecondary} name={unitIcon(truck.kind)} size={18} />
+                  <Text style={styles.title}>{truck.name}</Text>
+                </View>
                 <Text style={styles.meta}>
-                  {[truck.unitNumber, truck.licensePlate, truck.active ? null : 'Archived'].filter(Boolean).join(' • ') || 'No unit or plate yet'}
+                  {(truck.kind === 'restaurant'
+                    ? [truck.address || data.jurisdictions.find((place) => truck.placeIds?.includes(place.id) && place.type === 'city')?.name, truck.active ? null : 'Archived']
+                    : [truck.unitNumber, truck.licensePlate, truck.active ? null : 'Archived']
+                  )
+                    .filter(Boolean)
+                    .join(' • ') || (truck.kind === 'restaurant' ? 'No address yet' : 'No unit or plate yet')}
                 </Text>
               </View>
               <StatusBadge status={truck.fireInspectionStatus} />

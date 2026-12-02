@@ -12,6 +12,7 @@ create table if not exists public.rules (
   applies_to text not null check (applies_to in ('business', 'truck')),
   conditions text[],
   replaces text[],
+  units text[],                 -- per-unit rules: 'mobile' (trucks/trailers), 'fixed' (restaurants); null = mobile
   title text not null,
   description text not null,
   category text not null,
@@ -40,11 +41,11 @@ create or replace function public.rules_touch() returns trigger language plpgsql
 begin
   if (new.title, new.description, new.source_agency, coalesce(new.source_contact, ''), coalesce(new.source_url, ''),
       coalesce(new.renewal_interval_days, 0), coalesce(new.required_document_type, ''), new.status, new.applies_to,
-      coalesce(new.conditions, '{}'), coalesce(new.replaces, '{}'))
+      coalesce(new.conditions, '{}'), coalesce(new.replaces, '{}'), coalesce(new.units, '{}'))
      is distinct from
      (old.title, old.description, old.source_agency, coalesce(old.source_contact, ''), coalesce(old.source_url, ''),
       coalesce(old.renewal_interval_days, 0), coalesce(old.required_document_type, ''), old.status, old.applies_to,
-      coalesce(old.conditions, '{}'), coalesce(old.replaces, '{}'))
+      coalesce(old.conditions, '{}'), coalesce(old.replaces, '{}'), coalesce(old.units, '{}'))
      and new.version <= old.version then
     new.version := old.version + 1;
   end if;
@@ -79,3 +80,6 @@ drop policy if exists "see own suggestions" on public.suggestions;
 create policy "see own suggestions" on public.suggestions
   for select to authenticated
   using (user_id = auth.uid());
+
+-- Added Dec 2026: per-unit kinds (restaurants)
+alter table public.rules add column if not exists units text[];

@@ -19,5 +19,14 @@ Builds are limited (15/month), so changes collect here until there's enough for 
   - Dashboard nudges "Add your truck" if setup skipped it.
   - New appointments/events default to the truck you're viewing.
 
+- Locations (owner note, Dec 2): a business can have trucks, trailers AND restaurants/kitchens.
+  - Bar across the top of every tab (when there's more than one): Everything / each unit / +, with a
+    status dot; picking one puts the whole app "in" that location. Replaces the old dropdown.
+  - Add form asks what it is (food truck / trailer / restaurant or kitchen). Restaurants take an
+    address + the county and city they're in; their permits come from there, not the truck service area.
+  - Restaurant rules: food establishment permit (Jefferson County verified: plan review first),
+    city business license for that location, fire inspection, certificate of occupancy; shares
+    extinguisher + hood suppression rules; skips truck-only items. Live in the database.
+
 ## To do (from testing)
 - (add notes here)

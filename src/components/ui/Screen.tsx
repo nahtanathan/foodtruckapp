@@ -2,6 +2,7 @@ import { PropsWithChildren, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
+import { useLocationBarShown } from './LocationBar';
 
 type ScreenProps = PropsWithChildren<{
   header?: ReactNode;
@@ -10,8 +11,10 @@ type ScreenProps = PropsWithChildren<{
 }>;
 
 export function Screen({ children, footer, header, padded = true }: ScreenProps) {
+  // Under the location bar the top inset is already handled.
+  const underBar = useLocationBarShown();
   return (
-    <SafeAreaView edges={['top']} style={styles.safeArea}>
+    <SafeAreaView edges={underBar ? [] : ['top']} style={styles.safeArea}>
       {header}
       <ScrollView
         showsVerticalScrollIndicator={false}

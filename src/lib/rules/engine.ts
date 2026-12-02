@@ -1,4 +1,4 @@
-import type { AppSeed, Jurisdiction, QuestionnaireAnswers, Requirement } from '../../types/models';
+import type { AppSeed, Jurisdiction, QuestionnaireAnswers, Requirement, Truck } from '../../types/models';
 import { countyLabel, stateName } from './places';
 import type { Rule, RuleCondition } from './types';
 
@@ -84,27 +84,55 @@ function newRequirementId() {
   return `req_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** A truck, trailer or restaurant that gets its own permits. Restaurants use their own city/county. */
+export type Unit = { id: string; kind: 'mobile' | 'fixed'; places?: Jurisdiction[] };
+
+export function unitsOf(trucks: Truck[], jurisdictions: Jurisdiction[]): Unit[] {
+  return trucks
+    .filter((truck) => truck.active)
+    .map((truck) => ({
+      id: truck.id,
+      kind: truck.kind === 'restaurant' ? ('fixed' as const) : ('mobile' as const),
+      places:
+        truck.kind === 'restaurant'
+          ? (truck.placeIds ?? [])
+              .map((id) => jurisdictions.find((place) => place.id === id))
+              .filter((place): place is Jurisdiction => !!place)
+          : undefined,
+    }));
+}
+
+/** Every checklist slot the rules call for: business-wide items once, per-unit items for each unit. */
+export function desiredItems(rules: Rule[], places: Jurisdiction[], answers: QuestionnaireAnswers, units: Unit[]) {
+  const business = selectRules(rules, places, answers)
+    .filter((instance) => instance.rule.appliesTo === 'business')
+    .map((instance) => ({ instance, truckId: undefined as string | undefined }));
+  const perUnit = units.flatMap((unit) =>
+    selectRules(rules, unit.kind === 'fixed' && unit.places?.length ? unit.places : places, answers)
+      .filter((instance) => instance.rule.appliesTo === 'truck' && (instance.rule.units ?? ['mobile']).includes(unit.kind))
+      .map((instance) => ({ instance, truckId: unit.id as string | undefined })),
+  );
+  return [...business, ...perUnit];
+}
+
 export function buildRequirements(
   rules: Rule[],
   businessId: string,
-  truckIds: string[],
+  units: Unit[],
   places: Jurisdiction[],
   answers: QuestionnaireAnswers,
 ): Requirement[] {
   const now = new Date().toISOString();
-  return selectRules(rules, places, answers).flatMap((instance) => {
-    const make = (truckId?: string): Requirement => ({
-      id: newRequirementId(),
-      businessId,
-      truckId,
-      status: 'Missing',
-      notes: '',
-      createdAt: now,
-      updatedAt: now,
-      ...ruleFields(instance),
-    });
-    return instance.rule.appliesTo === 'truck' ? truckIds.map((truckId) => make(truckId)) : [make()];
-  });
+  return desiredItems(rules, places, answers, units).map(({ instance, truckId }) => ({
+    id: newRequirementId(),
+    businessId,
+    truckId,
+    status: 'Missing' as const,
+    notes: '',
+    createdAt: now,
+    updatedAt: now,
+    ...ruleFields(instance),
+  }));
 }
 
 export type SyncChange = { kind: 'added' | 'updated' | 'removed'; title: string };
@@ -119,8 +147,7 @@ export function syncRequirements(data: AppSeed, rules: Rule[]): { requirements: 
   const places = data.businessJurisdictionIds
     .map((id) => data.jurisdictions.find((place) => place.id === id))
     .filter((place): place is Jurisdiction => !!place);
-  const truckIds = data.trucks.filter((truck) => truck.active).map((truck) => truck.id);
-  const instances = selectRules(rules, places, data.questionnaire);
+  const units = unitsOf(data.trucks, data.jurisdictions);
   const changes: SyncChange[] = [];
   const now = new Date().toISOString();
 
@@ -128,11 +155,7 @@ export function syncRequirements(data: AppSeed, rules: Rule[]): { requirements: 
   const archivedIds = new Set(data.trucks.filter((truck) => !truck.active).map((truck) => truck.id));
   const claimed = new Set<string>(); // requirement ids matched to a desired slot
 
-  const desired = instances.flatMap((instance) =>
-    instance.rule.appliesTo === 'truck'
-      ? truckIds.map((truckId) => ({ instance, truckId: truckId as string | undefined }))
-      : [{ instance, truckId: undefined as string | undefined }],
-  );
+  const desired = desiredItems(rules, places, data.questionnaire, units);
 
   for (const { instance, truckId } of desired) {
     const fields = ruleFields(instance);
