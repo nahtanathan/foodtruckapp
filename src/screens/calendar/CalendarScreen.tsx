@@ -5,7 +5,6 @@ import { AppointmentRow } from '../../components/lists/AppointmentRow';
 import { EventRow } from '../../components/lists/EventRow';
 import { Screen } from '../../components/ui/Screen';
 import { SectionHeader } from '../../components/ui/SectionHeader';
-import { TruckSwitcher } from '../../components/ui/TruckSwitcher';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { formatDate, getMonthGrid } from '../../lib/dates';
@@ -59,11 +58,6 @@ export function CalendarScreen() {
       <View style={styles.hero}>
         <Text style={styles.title}>Calendar</Text>
         <Text style={styles.subtitle}>Deadlines, inspections and events at a glance.</Text>
-        <TruckSwitcher
-          onSelect={setSelectedTruckId}
-          selectedTruckId={selectedTruckId}
-          trucks={data.trucks}
-        />
       </View>
 
       <View style={styles.calendarCard}>

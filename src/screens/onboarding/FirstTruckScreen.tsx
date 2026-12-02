@@ -13,15 +13,15 @@ export function FirstTruckScreen() {
   return (
     <Screen padded>
       <View style={{ gap: 8 }}>
-        <Text style={{ color: colors.textPrimary, fontSize: 28, fontWeight: '800' }}>Add your truck or trailer</Text>
+        <Text style={{ color: colors.textPrimary, fontSize: 28, fontWeight: '800' }}>Add your first truck, trailer or restaurant</Text>
         <Text style={{ color: colors.textSecondary, fontSize: 15, lineHeight: 22 }}>
-          Each truck gets its own permits and inspections. The VIN and plate let us match scanned documents to it. Got more than
-          one? Add the others later in Settings.
+          Each one gets its own permits and inspections. For a truck, the VIN and plate let us match scanned documents to it. Got
+          more than one? Add the rest later and switch between them at the top of the app.
         </Text>
       </View>
       <TruckForm
-        onSave={(values) => {
-          saveTruck(values);
+        onSave={(values, places) => {
+          saveTruck(values, undefined, places);
           navigation.replace('QuickStart');
         }}
       />

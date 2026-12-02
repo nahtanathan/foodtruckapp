@@ -46,7 +46,7 @@ export function SettingsScreen() {
       </Pressable>
 
       <SectionHeader title="Management" caption="Trucks, contacts, events and paperwork." />
-      <SettingsLink label="Manage Trucks" onPress={() => navigation.navigate('ManageTrucks')} />
+      <SettingsLink label="Trucks & locations" onPress={() => navigation.navigate('ManageTrucks')} />
       <SettingsLink label="Contacts" onPress={() => navigation.navigate('Contacts')} />
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
       <SettingsLink label="Readiness Packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />

@@ -56,6 +56,9 @@ export function createTruck(businessId: string, values: Partial<Truck>): Truck {
     extinguisherTag: '',
     propaneSetupNotes: '',
     generatorSetupNotes: '',
+    kind: values.kind ?? 'truck',
+    ...(values.address ? { address: values.address } : {}),
+    ...(values.placeIds ? { placeIds: values.placeIds } : {}),
   };
 }
 
@@ -101,7 +104,7 @@ export function createWorkspace(input: OnboardingInput): AppSeed {
     truckJurisdictionIds: Object.fromEntries(firstTrucks.map((truck) => [truck.id, placeIds])),
     questionnaire: input.questionnaire,
     requirementTemplates: [],
-    requirements: buildRequirements(getRules(), businessId, firstTrucks.map((truck) => truck.id), places, input.questionnaire),
+    requirements: buildRequirements(getRules(), businessId, firstTrucks.map((truck) => ({ id: truck.id, kind: 'mobile' as const })), places, input.questionnaire),
     documents: [],
     appointments: [],
     events: [],

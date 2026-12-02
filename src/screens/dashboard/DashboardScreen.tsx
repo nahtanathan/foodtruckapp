@@ -6,7 +6,6 @@ import { AppointmentRow } from '../../components/lists/AppointmentRow';
 import { RequirementRow } from '../../components/lists/RequirementRow';
 import { Screen } from '../../components/ui/Screen';
 import { SectionHeader } from '../../components/ui/SectionHeader';
-import { TruckSwitcher } from '../../components/ui/TruckSwitcher';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import {
@@ -68,21 +67,16 @@ export function DashboardScreen() {
         <Text style={styles.title}>Dashboard</Text>
         <Text style={styles.subtitle}>
           {remaining
-            ? `${remaining} item${remaining === 1 ? '' : 's'} still need attention. Start with the one below.`
+            ? `${remaining} item${remaining === 1 ? ' still needs' : 's still need'} attention. Start with the one below.`
             : "You're all caught up. We'll flag anything before it expires."}
         </Text>
-        <TruckSwitcher
-          onSelect={setSelectedTruckId}
-          selectedTruckId={selectedTruckId}
-          trucks={data.trucks}
-        />
       </View>
 
       {!activeTrucks.length ? (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditTruck', {})} style={styles.card}>
-          <Text style={styles.cardEyebrow}>Add your truck</Text>
-          <Text style={styles.cardTitle}>Add your truck or trailer</Text>
-          <Text style={styles.cardBody}>Health permits, fire inspections and tags are per truck. Add yours to see them.</Text>
+          <Text style={styles.cardEyebrow}>Add your first unit</Text>
+          <Text style={styles.cardTitle}>Add your truck, trailer or restaurant</Text>
+          <Text style={styles.cardBody}>Health permits, fire inspections and tags belong to each one. Add yours to see them.</Text>
         </Pressable>
       ) : null}
 

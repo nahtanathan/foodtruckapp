@@ -103,7 +103,14 @@ export type Truck = {
   extinguisherTag: string;
   propaneSetupNotes: string;
   generatorSetupNotes: string;
+  /** What this unit is. Older records have none and are trucks. */
+  kind?: UnitKind;
+  /** Restaurants: street address, and the county/city (jurisdiction ids) it sits in. */
+  address?: string;
+  placeIds?: string[];
 };
+
+export type UnitKind = 'truck' | 'trailer' | 'restaurant';
 
 export type Jurisdiction = {
   id: string;

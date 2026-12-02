@@ -1,12 +1,26 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../../constants/colors';
-import { Truck } from '../../types/models';
+import { Ionicons } from '@expo/vector-icons';
+import { Jurisdiction, Truck, UnitKind } from '../../types/models';
+import { useAppState } from '../../core/AppProvider';
+import { PlacePicker } from './PlacePicker';
 
 type TruckFormProps = {
   initialTruck?: Truck;
-  onSave: (values: Partial<Truck>) => void;
+  /** places: the county/city a restaurant sits in (its permits come from there). */
+  onSave: (values: Partial<Truck>, places?: Jurisdiction[]) => void;
 };
+
+const KINDS: Array<{ kind: UnitKind; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  { kind: 'truck', label: 'Food truck', icon: 'bus-outline' },
+  { kind: 'trailer', label: 'Trailer', icon: 'trail-sign-outline' },
+  { kind: 'restaurant', label: 'Restaurant or kitchen', icon: 'storefront-outline' },
+];
+
+export function unitIcon(kind?: UnitKind): keyof typeof Ionicons.glyphMap {
+  return KINDS.find((item) => item.kind === (kind ?? 'truck'))?.icon ?? 'bus-outline';
+}
 
 export function TruckForm({ initialTruck, onSave }: TruckFormProps) {
   const [name, setName] = useState(initialTruck?.name ?? '');
@@ -14,21 +28,68 @@ export function TruckForm({ initialTruck, onSave }: TruckFormProps) {
   const [vin, setVin] = useState(initialTruck?.vin ?? '');
   const [licensePlate, setLicensePlate] = useState(initialTruck?.licensePlate ?? '');
   const [notes, setNotes] = useState(initialTruck?.notes ?? '');
-  const [active, setActive] = useState(initialTruck?.active ?? true);
+  const [active] = useState(initialTruck?.active ?? true);
+  const { data } = useAppState();
+  const [kind, setKind] = useState<UnitKind>(initialTruck?.kind ?? 'truck');
+  const [address, setAddress] = useState(initialTruck?.address ?? '');
+  const [places, setPlaces] = useState<Jurisdiction[]>(
+    (initialTruck?.placeIds ?? [])
+      .map((id) => data.jurisdictions.find((place) => place.id === id))
+      .filter((place): place is Jurisdiction => !!place && place.type !== 'state'),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const fixed = kind === 'restaurant';
+
+  const save = () => {
+    if (!name.trim()) return setError(fixed ? 'Give this location a name.' : 'Give the truck a name.');
+    if (fixed && !places.length) return setError('Add the county and city this location is in. Its permits come from there.');
+    setError(null);
+    onSave(
+      fixed
+        ? { name: name.trim(), kind, address: address.trim(), notes, active, unitNumber: '', vin: '', licensePlate: '' }
+        : { name: name.trim(), kind, unitNumber, vin, licensePlate, notes, active },
+      fixed ? places : undefined,
+    );
+  };
 
   return (
     <View style={styles.form}>
+      <View style={styles.kinds}>
+        {KINDS.map((item) => {
+          const on = kind === item.kind;
+          return (
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              key={item.kind}
+              onPress={() => setKind(item.kind)}
+              style={[styles.kind, on && styles.kindOn]}
+            >
+              <Ionicons color={on ? colors.textPrimary : colors.textMuted} name={item.icon} size={22} />
+              <Text style={[styles.kindText, on && { color: colors.textPrimary }]}>{item.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <Field label="Name (what you call it)" value={name} onChangeText={setName} />
-      <Field label="Unit number (optional)" value={unitNumber} onChangeText={setUnitNumber} />
-      <Field label="VIN (optional, helps match scanned permits)" value={vin} onChangeText={setVin} />
-      <Field label="License plate (optional)" value={licensePlate} onChangeText={setLicensePlate} />
+      {fixed ? (
+        <>
+          <Field label="Street address (optional)" value={address} onChangeText={setAddress} />
+          <Text style={styles.fieldLabel}>County and city it's in</Text>
+          <PlacePicker onChange={setPlaces} value={places} />
+        </>
+      ) : (
+        <>
+          <Field label="Unit number (optional)" value={unitNumber} onChangeText={setUnitNumber} />
+          <Field label="VIN (optional, helps match scanned permits)" value={vin} onChangeText={setVin} />
+          <Field label="License plate (optional)" value={licensePlate} onChangeText={setLicensePlate} />
+        </>
+      )}
       <Field label="Notes (optional)" multiline value={notes} onChangeText={setNotes} />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Pressable
-        onPress={() => onSave({ name, unitNumber, vin, licensePlate, notes, active })}
-        style={styles.button}
-      >
-        <Text style={styles.buttonText}>Save truck</Text>
+      <Pressable accessibilityRole="button" onPress={save} style={styles.button}>
+        <Text style={styles.buttonText}>{fixed ? 'Save location' : kind === 'trailer' ? 'Save trailer' : 'Save truck'}</Text>
       </Pressable>
     </View>
   );
@@ -58,6 +119,21 @@ function Field({ label, multiline, onChangeText, value }: FieldProps) {
 }
 
 const styles = StyleSheet.create({
+  kinds: { flexDirection: 'row', gap: 8 },
+  kind: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  kindOn: { borderColor: colors.primary, backgroundColor: `${colors.primary}22` },
+  kindText: { color: colors.textMuted, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  error: { color: colors.danger, fontSize: 13 },
   form: {
     gap: 16,
   },

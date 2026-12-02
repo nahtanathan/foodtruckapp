@@ -16,6 +16,7 @@ type RuleRow = {
   applies_to: Rule['appliesTo'];
   conditions: Rule['when'] | null;
   replaces: string[] | null;
+  units: Rule['units'] | null;
   title: string;
   description: string;
   category: Rule['category'];
@@ -39,6 +40,7 @@ export function fromRow(row: RuleRow): Rule {
     appliesTo: row.applies_to,
     when: row.conditions ?? undefined,
     replaces: row.replaces ?? undefined,
+    units: row.units ?? undefined,
     title: row.title,
     description: row.description,
     category: row.category,

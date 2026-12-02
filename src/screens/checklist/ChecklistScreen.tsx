@@ -7,7 +7,6 @@ import { RequirementRow } from '../../components/lists/RequirementRow';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { Screen } from '../../components/ui/Screen';
 import { SectionHeader } from '../../components/ui/SectionHeader';
-import { TruckSwitcher } from '../../components/ui/TruckSwitcher';
 import { colors } from '../../constants/colors';
 import { checklistSegments } from '../../constants/statuses';
 import { useAppState } from '../../core/AppProvider';
@@ -44,11 +43,6 @@ export function ChecklistScreen() {
       <View style={styles.hero}>
         <Text style={styles.title}>Checklist</Text>
         <Text style={styles.subtitle}>Everything you need to operate legally, most important first.</Text>
-        <TruckSwitcher
-          onSelect={setSelectedTruckId}
-          selectedTruckId={selectedTruckId}
-          trucks={data.trucks}
-        />
       </View>
 
       <View style={styles.segmentRow}>

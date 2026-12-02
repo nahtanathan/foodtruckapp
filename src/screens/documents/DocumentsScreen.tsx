@@ -5,7 +5,6 @@ import { DocumentRow } from '../../components/lists/DocumentRow';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { Screen } from '../../components/ui/Screen';
 import { SectionHeader } from '../../components/ui/SectionHeader';
-import { TruckSwitcher } from '../../components/ui/TruckSwitcher';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { getDocumentStatus, isDone, needsCopy, sortByPriority } from '../../lib/compliance';
@@ -49,12 +48,7 @@ export function DocumentsScreen() {
     <Screen>
       <View style={styles.hero}>
         <Text style={styles.title}>Documents</Text>
-        <Text style={styles.subtitle}>Permits, certificates, photos and insurance, organized by truck.</Text>
-        <TruckSwitcher
-          onSelect={setSelectedTruckId}
-          selectedTruckId={selectedTruckId}
-          trucks={data.trucks}
-        />
+        <Text style={styles.subtitle}>Permits, certificates, photos and insurance, organized by truck and location.</Text>
       </View>
 
       <TextInput

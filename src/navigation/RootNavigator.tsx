@@ -25,6 +25,7 @@ import { ManageTrucksScreen } from '../screens/trucks/ManageTrucksScreen';
 import { EditTruckScreen } from '../screens/trucks/EditTruckScreen';
 import { EditBusinessScreen } from '../screens/settings/EditBusinessScreen';
 import { FirstTruckScreen } from '../screens/onboarding/FirstTruckScreen';
+import { LocationBar, LocationBarContext } from '../components/ui/LocationBar';
 import { QuickStartScreen } from '../screens/onboarding/QuickStartScreen';
 import { OnboardingScreen } from '../screens/onboarding/OnboardingScreen';
 import { colors } from '../constants/colors';
@@ -36,6 +37,19 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function MainTabs() {
+  const { data } = useAppState();
+  const showBar = data.trucks.filter((truck) => truck.active).length > 1;
+  return (
+    <LocationBarContext.Provider value={showBar}>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {showBar ? <LocationBar /> : null}
+        <MainTabNavigator />
+      </View>
+    </LocationBarContext.Provider>
+  );
+}
+
+function MainTabNavigator() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({

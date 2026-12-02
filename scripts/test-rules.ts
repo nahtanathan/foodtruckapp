@@ -4,6 +4,7 @@ import { seedRules } from '../src/lib/rules/seed';
 import type { AppSeed, QuestionnaireAnswers } from '../src/types/models';
 
 let fails = 0;
+const U = (...ids: string[]) => ids.map((id) => ({ id, kind: 'mobile' as const }));
 const ok = (name: string, cond: boolean, detail = '') => {
   if (!cond) fails++;
   console.log(cond ? 'ok  ' : 'FAIL', name, cond ? '' : detail);
@@ -15,7 +16,7 @@ const answers: QuestionnaireAnswers = {
 
 // George: Hoover, Jefferson County
 const george = withStates([countyPlace('AL', 'Jefferson'), cityPlace('AL', 'Hoover')]);
-const g = buildRequirements(seedRules, 'b1', ['t1', 't2'], george, answers);
+const g = buildRequirements(seedRules, 'b1', U('t1', 't2'), george, answers);
 const titles = g.map((r) => `${r.title}${r.truckId ? ' [' + r.truckId + ']' : ''}`);
 ok('george has Jefferson permit per truck', titles.includes('Jefferson County mobile food permit [t1]') && titles.includes('Jefferson County mobile food permit [t2]'), titles.join(' | '));
 ok('george Hoover permit per truck', titles.includes('Hoover mobile food permit [t2]'));
@@ -28,16 +29,16 @@ ok('AL commissary', g.filter((r) => r.title === 'Commissary agreement').length =
 
 // Anywhere: Columbus, Franklin County, Ohio
 const ohio = withStates([countyPlace('OH', 'Franklin'), cityPlace('OH', 'Columbus')]);
-const o = buildRequirements(seedRules, 'b2', ['t1'], ohio, answers).map((r) => r.title);
+const o = buildRequirements(seedRules, 'b2', U('t1'), ohio, answers).map((r) => r.title);
 ok('ohio generic county permit', o.includes('Franklin County mobile food permit'), o.join(' | '));
 ok('ohio sales tax', o.includes('Ohio sales tax registration'));
 ok('ohio city items', o.includes('Columbus business license') && o.includes('Columbus fire inspection') && o.includes('Columbus mobile vendor permit (if required)'));
-ok('ohio not verified', buildRequirements(seedRules, 'b2', ['t1'], ohio, answers).filter((r) => r.title.startsWith('Franklin')).every((r) => !r.lastVerifiedAt));
-const la = buildRequirements(seedRules, 'b3', ['t1'], withStates([countyPlace('LA', 'Orleans')]), answers).map((r) => r.title);
+ok('ohio not verified', buildRequirements(seedRules, 'b2', U('t1'), ohio, answers).filter((r) => r.title.startsWith('Franklin')).every((r) => !r.lastVerifiedAt));
+const la = buildRequirements(seedRules, 'b3', U('t1'), withStates([countyPlace('LA', 'Orleans')]), answers).map((r) => r.title);
 ok('louisiana parish label', la.includes('Orleans Parish mobile food permit'), la.join(' | '));
 
 // Shelby county non-Jefferson AL county gets AL template
-const al = buildRequirements(seedRules, 'b4', ['t1'], withStates([countyPlace('AL', 'Tuscaloosa')]), answers).map((r) => r.title);
+const al = buildRequirements(seedRules, 'b4', U('t1'), withStates([countyPlace('AL', 'Tuscaloosa')]), answers).map((r) => r.title);
 ok('AL other county template', al.includes('Tuscaloosa County food service permit'), al.join(' | '));
 
 // Sync: legacy workspace (no ruleKeys), Hoover permit was business-wide before
@@ -70,7 +71,7 @@ const s4 = syncRequirements(noHoover, seedRules);
 ok('removed city retires open items, keeps done', s4.requirements.find((r) => r.title === 'Hoover business license')!.status === 'Not Applicable' && s4.requirements.find((r) => r.id === 'r2')!.status === 'Complete');
 // New county rule replacing generic keeps progress
 const tusc = withStates([countyPlace('AL', 'Tuscaloosa')]);
-const tData = { business: { id: 'b' }, trucks: [{ id: 't1', active: true }], jurisdictions: tusc, businessJurisdictionIds: tusc.map((p) => p.id), questionnaire: answers, requirements: buildRequirements(seedRules, 'b', ['t1'], tusc, answers) } as unknown as AppSeed;
+const tData = { business: { id: 'b' }, trucks: [{ id: 't1', active: true }], jurisdictions: tusc, businessJurisdictionIds: tusc.map((p) => p.id), questionnaire: answers, requirements: buildRequirements(seedRules, 'b', U('t1'), tusc, answers) } as unknown as AppSeed;
 tData.requirements.find((r) => r.title === 'Tuscaloosa County food service permit')!.status = 'Valid';
 const specific = [...seedRules, { ...seedRules.find((r) => r.id === 'al-jefferson-health-permit')!, id: 'al-tuscaloosa-health-permit', county: 'Tuscaloosa', title: 'Tuscaloosa County mobile food permit' }];
 const s5 = syncRequirements(tData, specific);
@@ -89,6 +90,19 @@ ok('selectRules sane count', selectRules(seedRules, george, answers).length > 8)
   ok('archived truck items untouched', parked.requirements.find((r) => r.id === t2Open.id)!.status === 'Missing' && parked.changes.length === 0, JSON.stringify(parked.changes));
   const back = syncRequirements({ ...two, requirements: parked.requirements } as unknown as AppSeed, seedRules);
   ok('restored truck keeps progress, no duplicates', back.requirements.filter((r) => r.truckId === 't2' && r.title === 'Hoover mobile food permit').length === 1 && back.requirements.find((r) => r.id === t2Permit.id)!.status === 'Valid');
+}
+// Restaurant + truck business: the restaurant gets storefront permits from its own city/county
+{
+  const area = withStates([countyPlace('AL', 'Jefferson'), cityPlace('AL', 'Birmingham')]);
+  const shopPlaces = withStates([countyPlace('AL', 'Jefferson'), cityPlace('AL', 'Hoover')]);
+  const reqs = buildRequirements(seedRules, 'b9', [{ id: 'truck', kind: 'mobile' }, { id: 'shop', kind: 'fixed', places: shopPlaces }], area, answers);
+  const shop = reqs.filter((r) => r.truckId === 'shop').map((r) => r.title);
+  const truck = reqs.filter((r) => r.truckId === 'truck').map((r) => r.title);
+  ok('restaurant gets establishment permit', shop.includes('Jefferson County food establishment permit'), shop.join(' | '));
+  ok('restaurant gets its own city license + CO + fire', shop.includes('Hoover business license (this location)') && shop.includes('Certificate of occupancy') && shop.includes('Hoover fire inspection (this location)'));
+  ok('restaurant shares extinguisher/hood rules', shop.includes('Fire extinguisher annual tag') && shop.includes('Hood fire suppression system inspection'));
+  ok('restaurant skips mobile-only items', !shop.some((t) => /mobile food permit|Vehicle registration|Propane|Hoover mobile/.test(t)), shop.join(' | '));
+  ok('truck unaffected', truck.includes('Jefferson County mobile food permit') && truck.includes('Birmingham fire inspection') && !truck.some((t) => t.includes('this location')));
 }
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);
