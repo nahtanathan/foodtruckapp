@@ -12,6 +12,8 @@ export type RootStackParamList = {
   EditAppointment: { appointmentId?: string; requirementId?: string } | undefined;
   EditContact: { contactId?: string } | undefined;
   Packet: { eventId?: string; truckId?: string } | undefined;
+  ShowPermits: { truckId?: string } | undefined;
+  InspectionPrep: { truckId?: string; focus?: 'fire' | 'health' | 'both' } | undefined;
   EventDetail: { eventId: string };
   Contacts: undefined;
   ManageTrucks: undefined;

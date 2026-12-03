@@ -1,9 +1,9 @@
-import { sortByPriority } from '../../lib/compliance';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { PrimaryButton } from '../../components/forms/FormFields';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useToast } from '../../components/ui/Toast';
+import { buildPacket, sharePacket } from '../../lib/packet';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -16,25 +16,25 @@ import { formatDate, formatDateTime } from '../../lib/dates';
 export function PacketScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { data } = useAppState();
+  const { data, selectedTruckId } = useAppState();
+  const toast = useToast();
+  const [sharing, setSharing] = useState(false);
 
-  const event = data.events.find((item) => item.id === route.params?.eventId);
-  const truckIds: string[] = event ? event.assignedTruckIds : route.params?.truckId ? [route.params.truckId] : data.trucks.map((truck) => truck.id);
-
-  const requirements = sortByPriority(
-    data.requirements.filter(
-      (requirement) =>
-        requirement.status !== 'Not Applicable' && (!requirement.truckId || truckIds.includes(requirement.truckId)),
-    ),
-  );
-  const currentDocs = data.documents.filter(
-    (document) => document.isCurrent && (!document.truckId || truckIds.includes(document.truckId)),
-  );
-  const docFor = (requirementId: string) => currentDocs.find((document) => document.requirementId === requirementId);
-  const ready = requirements.filter((requirement) => {
-    const status = getRequirementStatus(requirement);
-    return status === 'Valid' || status === 'Complete' || status === 'Expiring Soon';
-  }).length;
+  const packet = buildPacket(data, {
+    eventId: route.params?.eventId,
+    truckId: route.params?.truckId ?? (selectedTruckId !== 'all' ? selectedTruckId : undefined),
+  });
+  const { event, truckIds, requirements, docFor, ready } = packet;
+  const share = async () => {
+    setSharing(true);
+    try {
+      await sharePacket(data, packet);
+    } catch (problem) {
+      toast(problem instanceof Error ? problem.message : 'Could not make the packet.', 'error');
+    } finally {
+      setSharing(false);
+    }
+  };
 
   return (
     <Screen
@@ -46,6 +46,21 @@ export function PacketScreen() {
         />
       }
     >
+      <View style={styles.actions}>
+        <Pressable accessibilityRole="button" disabled={sharing} onPress={() => void share()} style={styles.shareButton}>
+          {sharing ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons color={colors.onPrimary} name="share-outline" size={18} />}
+          <Text style={styles.shareText}>{Platform.OS === 'web' ? 'Print / PDF' : 'Send packet'}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('ShowPermits', { truckId: truckIds.length === 1 ? truckIds[0] : undefined })}
+          style={styles.showButton}
+        >
+          <Ionicons color={colors.textPrimary} name="id-card-outline" size={18} />
+          <Text style={styles.showText}>Show permits</Text>
+        </Pressable>
+      </View>
+
       <View style={styles.card}>
         <Text style={styles.business}>{data.business.legalName}</Text>
         <Text style={styles.meta}>
@@ -83,34 +98,7 @@ export function PacketScreen() {
         );
       })}
 
-      <PrimaryButton
-        label={Platform.OS === 'web' ? 'Print or save as PDF' : 'Share as PDF'}
-        onPress={async () => {
-          if (Platform.OS === 'web') {
-            window.print();
-            return;
-          }
-          const escape = (value: string) => value.replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]!);
-          const rows = requirements
-            .map((requirement) => {
-              const document = docFor(requirement.id);
-              const status = document ? getDocumentStatus(document) : getRequirementStatus(requirement);
-              return `<tr><td>${escape(requirement.title)}</td><td>${escape(
-                document ? document.title : 'Not on file',
-              )}</td><td>${document?.expirationDate ? formatDate(document.expirationDate) : requirement.expirationDate ? formatDate(requirement.expirationDate) : ''}</td><td>${status}</td></tr>`;
-            })
-            .join('');
-          const html = `<html><body style="font-family:-apple-system,Helvetica;padding:24px">
-            <h2 style="margin:0">${escape(data.business.legalName)}</h2>
-            <p style="color:#555">${escape(event ? `${event.name} • ${formatDateTime(event.startTime)}` : 'Compliance readiness packet')}<br/>
-            Prepared ${formatDate(new Date().toISOString())} • ${ready} of ${requirements.length} items ready</p>
-            <table style="width:100%;border-collapse:collapse;font-size:12px" border="1" cellpadding="6">
-            <tr style="background:#eee"><th align="left">Requirement</th><th align="left">Document</th><th align="left">Expires</th><th align="left">Status</th></tr>
-            ${rows}</table></body></html>`;
-          const { uri } = await Print.printToFileAsync({ html });
-          if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
-        }}
-      />
+      <Text style={styles.meta}>The packet includes a copy of each document on file, after the summary page.</Text>
     </Screen>
   );
 }
@@ -137,5 +125,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  actions: { flexDirection: 'row', gap: 10 },
+  shareButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primary,
+    borderRadius: 18,
+    paddingVertical: 15,
+  },
+  shareText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
+  showButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 18,
+    paddingVertical: 15,
+  },
+  showText: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
   rowTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
 });

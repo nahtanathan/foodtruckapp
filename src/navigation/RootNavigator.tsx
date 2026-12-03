@@ -3,7 +3,8 @@ import { BlurView } from 'expo-blur';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { saveCopiesForOffline } from '../lib/documents/offline';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthScreen } from '../screens/auth/AuthScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
@@ -15,6 +16,8 @@ import { UploadDocumentScreen } from '../screens/documents/UploadDocumentScreen'
 import { EditAppointmentScreen } from '../screens/calendar/EditAppointmentScreen';
 import { EditEventScreen } from '../screens/events/EditEventScreen';
 import { PacketScreen } from '../screens/events/PacketScreen';
+import { ShowPermitsScreen } from '../screens/documents/ShowPermitsScreen';
+import { InspectionPrepScreen } from '../screens/checklist/InspectionPrepScreen';
 import { EditContactScreen } from '../screens/contacts/EditContactScreen';
 import { CalendarScreen } from '../screens/calendar/CalendarScreen';
 import { AppointmentDetailScreen } from '../screens/calendar/AppointmentDetailScreen';
@@ -48,6 +51,13 @@ function MainTabs() {
   const showBar = data.trucks.filter((truck) => truck.active).length > 1;
   const { expired, dismiss } = useExpiredDocuments();
   const showTop = showBar || expired.length > 0;
+  // Keep a copy of current permits on the phone so Show permits works with no signal.
+  const currentFiles = data.documents.filter((document) => document.isCurrent && document.filePath).map((document) => `${document.id}:${document.version}`).join(',');
+  useEffect(() => {
+    const timer = setTimeout(() => void saveCopiesForOffline(data.documents), 3000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentFiles]);
   return (
     <InTabsContext.Provider value>
     <LocationBarContext.Provider value={showTop}>
@@ -185,6 +195,8 @@ export function RootNavigator() {
         <Stack.Screen name="EditEvent" component={EditEventScreen} />
         <Stack.Screen name="EditContact" component={EditContactScreen} />
         <Stack.Screen name="Packet" component={PacketScreen} />
+        <Stack.Screen name="ShowPermits" component={ShowPermitsScreen} />
+        <Stack.Screen name="InspectionPrep" component={InspectionPrepScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

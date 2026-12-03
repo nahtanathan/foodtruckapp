@@ -73,6 +73,20 @@ export function AppointmentDetailScreen() {
           ) : null}
         </View>
       ) : null}
+      {(appointment.type === 'Fire Inspection' || appointment.type === 'Health Inspection') && (appointment.status === 'Appointment Requested' || appointment.status === 'Appointment Confirmed' || appointment.status === 'Reinspection Needed') ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            navigation.navigate('InspectionPrep', {
+              truckId: appointment.truckId,
+              focus: appointment.type === 'Fire Inspection' ? 'fire' : 'health',
+            })
+          }
+          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, paddingVertical: 16, alignItems: 'center' }}
+        >
+          <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '700' }}>Get ready for this inspection</Text>
+        </Pressable>
+      ) : null}
       <Pressable
         onPress={() => navigation.navigate('EditAppointment', { appointmentId: appointment.id })}
         style={{ backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' }}

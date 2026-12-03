@@ -51,6 +51,21 @@ export function RequirementDetailScreen() {
         </View>
       ) : null}
 
+      {requirement.category === 'Fire Inspection' || requirement.category === 'Health Inspection' ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            navigation.navigate('InspectionPrep', {
+              truckId: requirement.truckId,
+              focus: requirement.category === 'Fire Inspection' ? 'fire' : 'health',
+            })
+          }
+          style={styles.generalNote}
+        >
+          <Text style={[styles.generalNoteText, { fontWeight: '700' }]}>Inspection coming up? Walk through the prep list</Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.actions}>
         <Pressable
           onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
