@@ -18,7 +18,7 @@ export function Screen({ children, footer, header, padded = true }: ScreenProps)
       {header}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, padded && styles.padded]}
+        contentContainerStyle={[styles.content, padded && styles.padded, { paddingTop: underBar ? 20 : 8 }]}
       >
         {children}
       </ScrollView>

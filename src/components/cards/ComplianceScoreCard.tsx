@@ -15,7 +15,7 @@ export function ComplianceScoreCard({ breakdown, subtitle }: ComplianceScoreCard
     <LinearGradient colors={gradients.card} style={styles.card}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.eyebrow}>Compliance Score</Text>
+          <Text style={styles.eyebrow}>Readiness</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
         <View style={[styles.scoreBubble, { borderColor: `${tone}55`, backgroundColor: `${tone}1A` }]}>
@@ -24,21 +24,22 @@ export function ComplianceScoreCard({ breakdown, subtitle }: ComplianceScoreCard
       </View>
 
       <View style={styles.grid}>
-        <Metric label="Missing" value={breakdown.missingItems} />
-        <Metric label="Overdue" value={breakdown.overdueItems} />
-        <Metric label="Due Soon" value={breakdown.expiringSoonItems} />
-        <Metric label="Unknown" value={breakdown.unknownItems} />
-        <Metric label="Failed" value={breakdown.failedItems} />
-        <Metric label="Valid" value={breakdown.validItems} />
+        <Metric
+          color={breakdown.overdueItems + breakdown.failedItems ? colors.danger : colors.textPrimary}
+          label="To do"
+          value={breakdown.missingItems + breakdown.unknownItems + breakdown.overdueItems + breakdown.failedItems}
+        />
+        <Metric color={breakdown.expiringSoonItems ? colors.warning : colors.textPrimary} label="Due soon" value={breakdown.expiringSoonItems} />
+        <Metric color={colors.success} label="Done" value={breakdown.validItems} />
       </View>
     </LinearGradient>
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ color, label, value }: { color?: string; label: string; value: number }) {
   return (
     <View style={styles.metric}>
-      <Text style={styles.metricValue}>{value}</Text>
+      <Text style={[styles.metricValue, color ? { color } : null]}>{value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
     </View>
   );
@@ -61,8 +62,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     color: colors.textSecondary,
     fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.2,
     fontWeight: '700',
   },
   subtitle: {

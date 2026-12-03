@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -49,7 +50,7 @@ export function SettingsScreen() {
       <SettingsLink label="Trucks & locations" onPress={() => navigation.navigate('ManageTrucks')} />
       <SettingsLink label="Contacts" onPress={() => navigation.navigate('Contacts')} />
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
-      <SettingsLink label="Readiness Packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
+      <SettingsLink label="Inspection packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
 
       <SectionHeader title="Notes for the team" caption="Bugs, confusing spots, ideas, or a rule that's wrong where you work." />
       <FeedbackBox kind="note" placeholder="What should we fix or add?" title="Send a note" />
@@ -145,9 +146,12 @@ export function SettingsScreen() {
 
 function SettingsLink({ helper, label, onPress }: { label: string; onPress: () => void; helper?: string }) {
   return (
-    <Pressable onPress={onPress} style={styles.linkCard}>
-      <Text style={styles.linkLabel}>{label}</Text>
-      {helper ? <Text style={styles.linkHelper}>{helper}</Text> : null}
+    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.linkCard, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={styles.linkLabel}>{label}</Text>
+        {helper ? <Text style={styles.linkHelper}>{helper}</Text> : null}
+      </View>
+      <Ionicons color={colors.textMuted} name="chevron-forward" size={18} />
     </Pressable>
   );
 }

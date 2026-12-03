@@ -126,8 +126,7 @@ const styles = StyleSheet.create({
     color: colors.info,
     fontSize: 13,
     fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 0.2,
   },
   tipBody: {
     color: colors.textSecondary,
