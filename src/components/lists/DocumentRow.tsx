@@ -16,19 +16,22 @@ export function DocumentRow({ document, onPress, ownerLabel }: DocumentRowProps)
   const status = getDocumentStatus(document);
 
   return (
-    <Pressable onPress={onPress} style={styles.row}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>
       <View style={styles.iconWrap}>
         <Ionicons color={colors.info} name={document.mimeType.startsWith('image') ? 'image' : 'document'} size={18} />
       </View>
       <View style={styles.copy}>
         <Text style={styles.title}>{document.title}</Text>
-        <Text style={styles.meta}>
-          {document.documentType} • {ownerLabel} • {formatDate(document.expirationDate)}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <StatusBadge status={status} />
+          <Text numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>
+            {[ownerLabel, document.expirationDate ? `Expires ${formatDate(document.expirationDate)}` : document.documentType]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
       </View>
-      <View style={styles.trailing}>
-        <StatusBadge status={status} />
-      </View>
+      <Ionicons color={colors.textMuted} name="chevron-forward" size={18} />
     </Pressable>
   );
 }

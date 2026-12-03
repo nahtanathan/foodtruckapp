@@ -2,12 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { createContext, useContext } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { unitIcon } from '../forms/TruckForm';
 
-/** True inside the main tabs when the location bar already covers the top safe area. */
+/** True inside the main tabs when the top area (location bar / alerts) already covers the safe area. */
 export const LocationBarContext = createContext(false);
 export const useLocationBarShown = () => useContext(LocationBarContext);
 
@@ -21,7 +20,7 @@ export function LocationBar() {
   const units = data.trucks.filter((truck) => truck.active);
 
   return (
-    <SafeAreaView edges={['top']} style={styles.wrap}>
+    <View style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         <Chip active={selectedTruckId === 'all'} icon="apps-outline" label="Everything" onPress={() => setSelectedTruckId('all')} />
         {units.map((unit) => {
@@ -46,7 +45,7 @@ export function LocationBar() {
           <Ionicons color={colors.textSecondary} name="add" size={18} />
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

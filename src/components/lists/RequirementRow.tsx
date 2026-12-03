@@ -13,10 +13,12 @@ type RequirementRowProps = {
 
 export function RequirementRow({ onPress, requirement, truckLabel }: RequirementRowProps) {
   return (
-    <Pressable onPress={onPress} style={styles.row}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>
       <View style={styles.copy}>
         <Text style={styles.title}>{requirement.title}</Text>
-        <Text style={styles.meta}>
+        <View style={styles.metaRow}>
+          <StatusBadge status={requirement.status} />
+          <Text numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>
           {[
             truckLabel ?? (requirement.appliesTo === 'business' ? 'Whole business' : undefined),
             requirement.expirationDate
@@ -26,13 +28,11 @@ export function RequirementRow({ onPress, requirement, truckLabel }: Requirement
                 : undefined,
           ]
             .filter(Boolean)
-            .join(' • ') || requirement.category}
-        </Text>
+            .join(' · ') || requirement.category}
+          </Text>
+        </View>
       </View>
-      <View style={styles.trailing}>
-        <StatusBadge status={requirement.status} />
-        <Ionicons color={colors.textMuted} name="chevron-forward" size={18} />
-      </View>
+      <Ionicons color={colors.textMuted} name="chevron-forward" size={18} />
     </Pressable>
   );
 }
@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
   },
   copy: {
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   title: {
     color: colors.textPrimary,
@@ -63,8 +63,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  trailing: {
-    alignItems: 'flex-end',
-    gap: 10,
-  },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

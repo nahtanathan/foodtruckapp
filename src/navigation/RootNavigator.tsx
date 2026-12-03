@@ -26,6 +26,8 @@ import { EditTruckScreen } from '../screens/trucks/EditTruckScreen';
 import { EditBusinessScreen } from '../screens/settings/EditBusinessScreen';
 import { FirstTruckScreen } from '../screens/onboarding/FirstTruckScreen';
 import { LocationBar, LocationBarContext } from '../components/ui/LocationBar';
+import { ExpiredBanner, useExpiredDocuments } from '../components/ui/ExpiredBanner';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { QuickStartScreen } from '../screens/onboarding/QuickStartScreen';
 import { OnboardingScreen } from '../screens/onboarding/OnboardingScreen';
 import { colors } from '../constants/colors';
@@ -39,10 +41,17 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 function MainTabs() {
   const { data } = useAppState();
   const showBar = data.trucks.filter((truck) => truck.active).length > 1;
+  const { expired, dismiss } = useExpiredDocuments();
+  const showTop = showBar || expired.length > 0;
   return (
-    <LocationBarContext.Provider value={showBar}>
+    <LocationBarContext.Provider value={showTop}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {showBar ? <LocationBar /> : null}
+        {showTop ? (
+          <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background }}>
+            {showBar ? <LocationBar /> : null}
+            <ExpiredBanner documents={expired} onDismiss={dismiss} />
+          </SafeAreaView>
+        ) : null}
         <MainTabNavigator />
       </View>
     </LocationBarContext.Provider>

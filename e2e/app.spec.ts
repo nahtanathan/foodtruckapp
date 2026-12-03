@@ -57,7 +57,7 @@ test('schedule an appointment', async ({ page }) => {
 });
 
 test('add an event and open its packet', async ({ page }) => {
-  await tap(page, 'Add Event', true);
+  await tap(page, 'Plan an event', true);
   await fill(page, 'Event name', 'Pelham Christmas Market');
   await page.getByLabel('Date', { exact: true }).filter({ visible: true }).fill(isoDaysFromNow(14));
   await tap(page, 'Save event');
@@ -74,7 +74,7 @@ test('add a contact', async ({ page }) => {
 });
 
 test('readiness packet lists requirements', async ({ page }) => {
-  await tap(page, 'Readiness Packet', true);
+  await tap(page, 'Inspection packet', true);
   await expect(page.getByText(/of \d+ items ready/).filter({ visible: true })).toBeVisible();
 });
 
@@ -95,9 +95,26 @@ test('adding a city adds its permits', async ({ page }) => {
 });
 
 test('event shows what the organizer needs', async ({ page }) => {
-  await tap(page, 'Add Event', true);
+  await tap(page, 'Plan an event', true);
   await fill(page, 'Event name', 'Saturday Market');
   await page.getByLabel('Date', { exact: true }).filter({ visible: true }).fill(isoDaysFromNow(10));
   await tap(page, 'Save event');
   await expect(page.getByText(/What the organizer needs|Ready for this event/).filter({ visible: true })).toBeVisible();
+});
+
+test('expired upload shows a dismissible red banner', async ({ page }) => {
+  await tap(page, 'Documents', true);
+  await tap(page, 'Scan or upload a document', true);
+  const chooser = page.waitForEvent('filechooser');
+  await tap(page, 'Choose a PDF or photo');
+  await (await chooser).setFiles('e2e/fixtures/sample-permit.pdf');
+  await fill(page, 'Document name', 'Old health permit');
+  await page.getByLabel('Expiration date', { exact: true }).filter({ visible: true }).last().fill('2026-01-15');
+  await tap(page, 'Upload', true);
+  await tap(page, 'Done for now');
+  await expect(page.getByText(/Old health permit expired/).filter({ visible: true })).toBeVisible();
+  await page.getByLabel('Dismiss', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText(/Old health permit expired/).filter({ visible: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/Old health permit expired/)).toHaveCount(0);
 });

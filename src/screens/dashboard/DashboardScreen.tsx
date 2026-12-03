@@ -118,26 +118,24 @@ export function DashboardScreen() {
 
       <ComplianceScoreCard
         breakdown={breakdown}
-        subtitle={selectedTruck ? `${selectedTruck.name} readiness` : 'Company-wide readiness'}
+        subtitle={selectedTruck ? selectedTruck.name : 'Whole business'}
       />
 
       <View style={styles.actionGrid}>
-        <ActionCard icon="cloud-upload-outline" label="Add Document" onPress={() => navigation.navigate('UploadDocument')} />
-        <ActionCard icon="calendar-outline" label="Schedule Appointment" onPress={() => navigation.navigate('EditAppointment')} />
-        <ActionCard icon="briefcase-outline" label="Readiness Packet" onPress={() => navigation.navigate('Packet')} />
-        <ActionCard icon="flag-outline" label="Add Event" onPress={() => navigation.navigate('EditEvent')} />
+        <ActionCard icon="cloud-upload-outline" label="Scan a document" onPress={() => navigation.navigate('UploadDocument')} />
+        <ActionCard icon="calendar-outline" label="Book an inspection" onPress={() => navigation.navigate('EditAppointment')} />
+        <ActionCard icon="briefcase-outline" label="Inspection packet" onPress={() => navigation.navigate('Packet')} />
+        <ActionCard icon="flag-outline" label="Plan an event" onPress={() => navigation.navigate('EditEvent')} />
       </View>
-
 
       {selectedTruckId === 'all' && data.trucks.filter((truck) => truck.active).length > 1 && highestRisk.truck && highestRisk.score < 100 ? (
         <Pressable
           onPress={() => setSelectedTruckId(highestRisk.truck!.id)}
           style={styles.card}
         >
-          <Text style={styles.cardEyebrow}>Highest-risk truck</Text>
-          <Text style={styles.cardTitle}>{highestRisk.truck.name}</Text>
-          <Text style={styles.cardBody}>This truck has the most open items. Tap to see only its checklist.</Text>
-          <Text style={styles.cardMeta}>Current score: {highestRisk.score}</Text>
+          <Text style={styles.cardEyebrow}>Needs the most work</Text>
+          <Text style={styles.cardTitle}>{highestRisk.truck.name} · {highestRisk.score}% ready</Text>
+          <Text style={styles.cardBody}>Tap to work on just this one.</Text>
         </Pressable>
       ) : null}
 
@@ -201,8 +199,7 @@ const styles = StyleSheet.create({
     color: colors.success,
     fontSize: 12,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.2,
   },
   title: {
     color: colors.textPrimary,
@@ -242,8 +239,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 12,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 0.2,
   },
   cardTitle: {
     color: colors.textPrimary,

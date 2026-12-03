@@ -19,7 +19,7 @@ export function AppointmentRow({ appointment, onPress, truckLabel }: Appointment
       <View style={styles.copy}>
         <Text style={styles.title}>{appointment.title}</Text>
         <Text style={styles.meta}>
-          {appointment.status} • {truckLabel ?? appointment.type}
+          {appointment.status.replace(/^Appointment /, '')} · {truckLabel ?? appointment.type}
         </Text>
         <Text style={styles.time}>{formatDateTime(appointment.startTime)}</Text>
       </View>
