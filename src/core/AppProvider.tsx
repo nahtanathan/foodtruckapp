@@ -4,6 +4,7 @@ import { mockData } from '../data/mockData';
 import { calculateComplianceScore } from '../lib/compliance';
 import { useToast } from '../components/ui/Toast';
 import { deleteAllFiles } from '../lib/documents/storage';
+import { clearOfflineCopies } from '../lib/documents/offline';
 import { cancelAllPhoneReminders, requestReminderPermission, syncPhoneReminders } from '../lib/notifications';
 import { supabase } from '../lib/supabase/client';
 import { createTruck, createWorkspace, mergePlaces, OnboardingInput } from '../lib/workspace/createWorkspace';
@@ -414,6 +415,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   );
 
   const signOut = useCallback(async () => {
+    await clearOfflineCopies();
     if (supabase) await supabase.auth.signOut();
   }, []);
 
@@ -427,6 +429,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     const { error } = await supabase.rpc('delete_my_account');
     if (error) return error.message;
     await cancelAllPhoneReminders();
+    await clearOfflineCopies();
     await supabase.auth.signOut();
     return null;
   }, [session]);

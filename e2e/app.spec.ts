@@ -73,9 +73,36 @@ test('add a contact', async ({ page }) => {
   await expect(page.getByText('Hoover Fire Department').filter({ visible: true }).first()).toBeVisible();
 });
 
-test('readiness packet lists requirements', async ({ page }) => {
-  await tap(page, 'Inspection packet', true);
+test('readiness packet lists requirements and can be sent', async ({ page }) => {
+  await tap(page, 'Send packet', true);
   await expect(page.getByText(/of \d+ items ready/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Print / PDF').filter({ visible: true })).toBeVisible();
+  // The printable page opens in a new window with the summary table.
+  const popup = page.waitForEvent('popup');
+  await tap(page, 'Print / PDF', true);
+  const printable = await popup;
+  await expect(printable.getByText('Requirement', { exact: true })).toBeVisible();
+  await expect(printable.getByText(/items ready/)).toBeVisible();
+});
+
+test('show permits lists what is on file for a unit', async ({ page }) => {
+  await tap(page, 'Show permits', true);
+  await expect(page.getByText(/\d+ documents? on file/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Health Permit 2026').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Not on file yet').filter({ visible: true })).toBeVisible();
+});
+
+test('inspection prep keeps checked items', async ({ page }) => {
+  await tap(page, 'Inspection prep', true);
+  await page.getByLabel('Fire inspection').filter({ visible: true }).click();
+  const item = page.getByRole('checkbox', { name: /Fire extinguisher mounted/ }).filter({ visible: true });
+  await item.click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText(/^1\/\d+$/).filter({ visible: true })).toBeVisible();
+  await page.getByLabel('Go back').filter({ visible: true }).last().click();
+  await tap(page, 'Inspection prep', true);
+  await page.getByLabel('Fire inspection').filter({ visible: true }).click();
+  await expect(page.getByRole('checkbox', { name: /Fire extinguisher mounted/ }).filter({ visible: true })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('upload screen opens from a checklist item', async ({ page }) => {

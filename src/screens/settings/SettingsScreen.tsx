@@ -167,7 +167,8 @@ function AppearancePicker() {
           <Pressable
             accessibilityLabel={`${option.label} appearance`}
             accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
+            aria-checked={on}
+                  accessibilityState={{ checked: on }}
             key={option.value}
             onPress={() => {
               if (on) return;

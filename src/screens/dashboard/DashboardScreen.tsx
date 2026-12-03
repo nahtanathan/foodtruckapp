@@ -124,7 +124,9 @@ export function DashboardScreen() {
       <View style={styles.actionGrid}>
         <ActionCard icon="cloud-upload-outline" label="Scan a document" onPress={() => navigation.navigate('UploadDocument')} />
         <ActionCard icon="calendar-outline" label="Book an inspection" onPress={() => navigation.navigate('EditAppointment')} />
-        <ActionCard icon="briefcase-outline" label="Inspection packet" onPress={() => navigation.navigate('Packet')} />
+        <ActionCard icon="id-card-outline" label="Show permits" onPress={() => navigation.navigate('ShowPermits')} />
+        <ActionCard icon="checkbox-outline" label="Inspection prep" onPress={() => navigation.navigate('InspectionPrep')} />
+        <ActionCard icon="share-outline" label="Send packet" onPress={() => navigation.navigate('Packet')} />
         <ActionCard icon="flag-outline" label="Plan an event" onPress={() => navigation.navigate('EditEvent')} />
       </View>
 

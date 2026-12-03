@@ -42,6 +42,23 @@ public class DocReaderModule: Module {
         .map { row in row.trimmingCharacters(in: .whitespaces) }
         .filter { row in !row.isEmpty }
     }
+
+    // Draws one PDF page as a JPEG at outUri (longest side maxSide px), so it can be shown offline.
+    AsyncFunction("renderPdfPage") { (uri: String, pageIndex: Int, maxSide: Double, outUri: String) throws -> Int in
+      let url = DocReaderModule.fileURL(uri)
+      guard let document = PDFDocument(url: url), let page = document.page(at: max(0, pageIndex)) else {
+        throw Exception(name: "DocReader", description: "Could not open that PDF.")
+      }
+      let bounds = page.bounds(for: .mediaBox)
+      let longest = max(bounds.width, bounds.height, 1)
+      let scale = CGFloat(maxSide) / longest
+      let image = page.thumbnail(of: CGSize(width: bounds.width * scale, height: bounds.height * scale), for: .mediaBox)
+      guard let data = image.jpegData(compressionQuality: 0.85) else {
+        throw Exception(name: "DocReader", description: "Could not draw that page.")
+      }
+      try data.write(to: DocReaderModule.fileURL(outUri))
+      return document.pageCount
+    }
   }
 
   static func fileURL(_ uri: String) -> URL {

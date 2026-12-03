@@ -8,6 +8,13 @@ Builds are limited (15/month), so changes collect here until there's enough for 
 - Daylight Glass look: soft color-wash background, frosted cards, floating frosted tab bar.
 - Dark mode in the same style ("Night Glass"). Settings > Appearance: System / Light / Dark.
   System follows the phone's setting automatically.
+- Show permits: one tap, big and clear, per truck/location; keeps the screen on; saved copies work with
+  no signal (PDFs shown as a picture of page 1 via a new native function, renderPdfPage).
+- Send packet: PDF with summary page + a copy of each document, shared by text/email.
+- Inspection prep: fire / health / both walk-through, saved per unit; linked from inspection
+  appointments and inspection checklist items.
+- Version 1.2.0, privacy manifest added. App Store kit in store/ (listing, privacy answers, screenshots).
+  NEW NATIVE CODE (expo-keep-awake, renderPdfPage): needs the build to test on a phone.
 
 ## In the Dec 2 build
 (Rule updates approved Dec 2 also live: Pelham + Alabaster fire inspections, Alabama sales tax.)
