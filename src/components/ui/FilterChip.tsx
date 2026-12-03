@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.info,
+    borderColor: colors.primary,
   },
   chipInactive: {
     backgroundColor: colors.surface,
@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   labelActive: {
-    color: colors.textPrimary,
+    color: colors.onPrimary,
   },
   labelInactive: {
     color: colors.textSecondary,

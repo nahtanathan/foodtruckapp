@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, ColorValue } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AppointmentRow } from '../../components/lists/AppointmentRow';
 import { EventRow } from '../../components/lists/EventRow';
@@ -9,7 +9,7 @@ import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { formatDate, getMonthGrid } from '../../lib/dates';
 
-type CalendarDot = { color: string; key: string };
+type CalendarDot = { color: ColorValue; key: string };
 
 export function CalendarScreen() {
   const navigation = useNavigation<any>();
@@ -28,7 +28,7 @@ export function CalendarScreen() {
   const itemDots = useMemo(() => {
     const map = new Map<string, CalendarDot[]>();
 
-    const pushDot = (dateInput: string | undefined, color: string, key: string) => {
+    const pushDot = (dateInput: string | undefined, color: ColorValue, key: string) => {
       if (!dateInput) return;
       const date = new Date(dateInput);
       if (date.getMonth() !== anchor.getMonth() || date.getFullYear() !== anchor.getFullYear()) return;

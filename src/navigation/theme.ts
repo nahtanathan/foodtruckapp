@@ -1,15 +1,19 @@
-import { DarkTheme } from '@react-navigation/native';
-import { colors } from '../constants/colors';
+import { DarkTheme, DefaultTheme, Theme } from '@react-navigation/native';
+import { dark, light } from '../constants/palette';
 
-export const navigationTheme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: colors.background,
-    card: colors.surface,
-    primary: colors.info,
-    text: colors.textPrimary,
-    border: colors.border,
-    notification: colors.danger,
-  },
-};
+export function makeNavigationTheme(scheme: 'light' | 'dark'): Theme {
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const p = scheme === 'dark' ? dark : light;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: p.background,
+      card: p.tabBar,
+      primary: p.info,
+      text: p.textPrimary,
+      border: p.borderSoft,
+      notification: p.danger,
+    },
+  };
+}

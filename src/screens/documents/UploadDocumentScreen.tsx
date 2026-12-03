@@ -286,8 +286,8 @@ export function UploadDocumentScreen() {
           onPress={() => choose(canScanWithCamera ? 'scan' : 'camera')}
           style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.primary }]}
         >
-          <Text style={styles.pickTitle}>{file && /^(scan|photo)/.test(file.name) ? 'Scan again' : 'Scan document'}</Text>
-          <Text style={[styles.pickMeta, { color: colors.textPrimary }]}>
+          <Text style={[styles.pickTitle, { color: colors.onPrimary }]}>{file && /^(scan|photo)/.test(file.name) ? 'Scan again' : 'Scan document'}</Text>
+          <Text style={[styles.pickMeta, { color: colors.onPrimary, opacity: 0.8 }]}>
             {canReadDocuments ? 'Point at the permit. We crop it and fill in the dates.' : 'Snap the permit, certificate or tag'}
           </Text>
         </Pressable>
@@ -442,5 +442,5 @@ const styles = StyleSheet.create({
   },
   scanText: { flex: 1, color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
   saveButton: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
-  saveText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  saveText: { color: colors.onPrimary, fontSize: 16, fontWeight: '800' },
 });

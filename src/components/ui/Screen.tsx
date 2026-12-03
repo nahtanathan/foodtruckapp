@@ -1,8 +1,14 @@
 import { PropsWithChildren, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { useLocationBarShown } from './LocationBar';
+import { createContext, useContext } from 'react';
+import { Backdrop } from './Backdrop';
+
+/** Tab screens share one backdrop drawn by the tab container; stack screens draw their own. */
+export const InTabsContext = createContext(false);
 
 type ScreenProps = PropsWithChildren<{
   header?: ReactNode;
@@ -13,8 +19,12 @@ type ScreenProps = PropsWithChildren<{
 export function Screen({ children, footer, header, padded = true }: ScreenProps) {
   // Under the location bar the top inset is already handled.
   const underBar = useLocationBarShown();
+  const inTabs = useContext(InTabsContext);
+  // Tab screens are see-through, so a tab that isn't showing must be hidden or it bleeds through.
+  const focused = useIsFocused();
   return (
-    <SafeAreaView edges={underBar ? [] : ['top']} style={styles.safeArea}>
+    <SafeAreaView edges={underBar ? [] : ['top']} style={[styles.safeArea, inTabs && { backgroundColor: 'transparent' }, inTabs && !focused && styles.hidden]}>
+      {inTabs ? null : <Backdrop />}
       {header}
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -31,6 +41,9 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  hidden: {
+    opacity: 0,
   },
   content: {
     paddingBottom: 120,

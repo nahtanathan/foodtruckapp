@@ -1,11 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
-import { colors, gradients } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { emptyQuestionnaire } from '../../lib/workspace/createWorkspace';
 import { PlacePicker } from '../../components/forms/PlacePicker';
@@ -59,7 +58,7 @@ export function OnboardingScreen() {
 
   return (
     <Screen padded>
-      <LinearGradient colors={gradients.hero} style={styles.hero}>
+      <View style={styles.hero}>
         <View style={styles.heroIcon}>
           <Ionicons color={colors.textPrimary} name="restaurant" size={28} />
         </View>
@@ -68,7 +67,7 @@ export function OnboardingScreen() {
           Answer a few questions and we'll build your permit and inspection checklist for the places you sell.
           {accountEmail ? `\nSigned in as ${accountEmail}` : ''}
         </Text>
-      </LinearGradient>
+      </View>
 
       {isDemo ? (
         <View style={styles.card}>
@@ -183,8 +182,8 @@ const styles = StyleSheet.create({
   },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-  chipOn: { backgroundColor: `${colors.success}14`, borderColor: `${colors.success}35` },
-  chipOff: { backgroundColor: `${colors.border}44`, borderColor: colors.border },
+  chipOn: { backgroundColor: tint('success', 0.08), borderColor: tint('success', 0.21) },
+  chipOff: { backgroundColor: tint('border', 0.27), borderColor: colors.border },
   chipText: { fontSize: 13, fontWeight: '700' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   toggleLabel: { color: colors.textPrimary, fontSize: 14, fontWeight: '600', flex: 1 },
@@ -192,5 +191,5 @@ const styles = StyleSheet.create({
   primaryButton: { backgroundColor: colors.primary, borderRadius: 20, paddingVertical: 18, alignItems: 'center' },
   secondaryButton: { borderRadius: 16, borderWidth: 1, borderColor: colors.info, paddingVertical: 12, alignItems: 'center' },
   secondaryButtonText: { color: colors.info, fontSize: 14, fontWeight: '700' },
-  primaryButtonText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  primaryButtonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '800' },
 });

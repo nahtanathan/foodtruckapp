@@ -1,6 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, gradients } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { ComplianceBreakdown } from '../../lib/compliance';
 
 type ComplianceScoreCardProps = {
@@ -9,16 +8,17 @@ type ComplianceScoreCardProps = {
 };
 
 export function ComplianceScoreCard({ breakdown, subtitle }: ComplianceScoreCardProps) {
-  const tone = breakdown.score >= 85 ? colors.success : breakdown.score >= 70 ? colors.warning : colors.danger;
+  const toneKey = breakdown.score >= 85 ? 'success' : breakdown.score >= 70 ? 'warning' : 'danger';
+  const tone = colors[toneKey];
 
   return (
-    <LinearGradient colors={gradients.card} style={styles.card}>
+    <View style={styles.card}>
       <View style={styles.header}>
         <View>
           <Text style={styles.eyebrow}>Readiness</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
-        <View style={[styles.scoreBubble, { borderColor: `${tone}55`, backgroundColor: `${tone}1A` }]}>
+        <View style={[styles.scoreBubble, { borderColor: tint(toneKey, 0.3), backgroundColor: tint(toneKey, 0.1) }]}>
           <Text style={[styles.scoreValue, { color: tone }]}>{breakdown.score}%</Text>
         </View>
       </View>
@@ -32,11 +32,11 @@ export function ComplianceScoreCard({ breakdown, subtitle }: ComplianceScoreCard
         <Metric color={breakdown.expiringSoonItems ? colors.warning : colors.textPrimary} label="Due soon" value={breakdown.expiringSoonItems} />
         <Metric color={colors.success} label="Done" value={breakdown.validItems} />
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
-function Metric({ color, label, value }: { color?: string; label: string; value: number }) {
+function Metric({ color, label, value }: { color?: import('react-native').ColorValue; label: string; value: number }) {
   return (
     <View style={styles.metric}>
       <Text style={[styles.metricValue, color ? { color } : null]}>{value}</Text>

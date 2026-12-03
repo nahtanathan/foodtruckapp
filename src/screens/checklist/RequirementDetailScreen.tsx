@@ -7,7 +7,7 @@ import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
 import { FeedbackBox } from '../../components/forms/FeedbackBox';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { formatDate } from '../../lib/dates';
 
@@ -56,7 +56,7 @@ export function RequirementDetailScreen() {
           onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}
           style={[styles.actionButton, styles.primaryAction]}
         >
-          <Text style={styles.actionText}>{requirement.requiredDocumentType ? 'Scan or upload proof' : 'Upload proof'}</Text>
+          <Text style={[styles.actionText, { color: colors.onPrimary }]}>{requirement.requiredDocumentType ? 'Scan or upload proof' : 'Upload proof'}</Text>
         </Pressable>
         <Pressable
           onPress={() =>
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
-  generalNote: { borderWidth: 1, borderColor: `${colors.warning}66`, backgroundColor: `${colors.warning}12`, borderRadius: 16, padding: 14 },
+  generalNote: { borderWidth: 1, borderColor: tint('warning', 0.4), backgroundColor: tint('warning', 0.07), borderRadius: 16, padding: 14 },
   generalNoteText: { color: colors.textPrimary, fontSize: 14, lineHeight: 20 },
   primaryAction: { minWidth: '100%', backgroundColor: colors.primary, borderColor: colors.primary },
   linkRow: { flexDirection: 'row', justifyContent: 'center', gap: 24 },

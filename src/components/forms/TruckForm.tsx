@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { Jurisdiction, Truck, UnitKind } from '../../types/models';
 import { useAppState } from '../../core/AppProvider';
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  kindOn: { borderColor: colors.primary, backgroundColor: `${colors.primary}22` },
+  kindOn: { borderColor: colors.primary, backgroundColor: tint('primary', 0.13) },
   kindText: { color: colors.textMuted, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   error: { color: colors.danger, fontSize: 13 },
   form: {
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   buttonText: {
-    color: colors.textPrimary,
+    color: colors.onPrimary,
     fontSize: 15,
     fontWeight: '800',
   },

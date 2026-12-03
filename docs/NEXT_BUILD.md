@@ -2,6 +2,13 @@
 
 Builds are limited (15/month), so changes collect here until there's enough for a build.
 
+## Waiting for the next build
+- Expired-document banner (red outline, dismissible) at the top of every tab; tap to replace.
+- Polish pass: no all-caps labels, status pills under titles, chevrons, clearer action names.
+- Daylight Glass look: soft color-wash background, frosted cards, floating frosted tab bar.
+- Dark mode in the same style ("Night Glass"). Settings > Appearance: System / Light / Dark.
+  System follows the phone's setting automatically.
+
 ## In the Dec 2 build
 (Rule updates approved Dec 2 also live: Pelham + Alabaster fire inspections, Alabama sales tax.)
 - Scanner fixes from the simulation packet (PR #13): "Expiration Date" no longer read as issue date,

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../constants/colors';
+import { colors, tint as tintColor } from '../../constants/colors';
 
 type Tone = 'success' | 'error' | 'info';
 type ToastState = { id: number; message: string; tone: Tone } | null;
@@ -36,7 +36,8 @@ export function ToastProvider({ children }: PropsWithChildren) {
     return () => clearTimeout(timer);
   }, [opacity, toast, translate]);
 
-  const tint = toast?.tone === 'error' ? colors.danger : toast?.tone === 'info' ? colors.info : colors.success;
+  const toneKey = toast?.tone === 'error' ? 'danger' : toast?.tone === 'info' ? 'info' : 'success';
+  const toneColor = colors[toneKey];
 
   return (
     <ToastContext.Provider value={show}>
@@ -46,10 +47,10 @@ export function ToastProvider({ children }: PropsWithChildren) {
           <Animated.View
             accessibilityLiveRegion="polite"
             accessibilityRole="alert"
-            style={[styles.toast, { borderColor: `${tint}66`, opacity, transform: [{ translateY: translate }] }]}
+            style={[styles.toast, { borderColor: tintColor(toneKey, 0.4), opacity, transform: [{ translateY: translate }] }]}
           >
             <Ionicons
-              color={tint}
+              color={toneColor}
               name={toast.tone === 'error' ? 'alert-circle' : toast.tone === 'info' ? 'information-circle' : 'checkmark-circle'}
               size={20}
             />

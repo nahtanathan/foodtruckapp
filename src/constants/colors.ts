@@ -1,26 +1,48 @@
-export const colors = {
-  background: '#050608',
-  backgroundElevated: '#0B0E12',
-  surface: '#11151B',
-  surfaceAlt: '#171C23',
-  surfaceMuted: '#1F252E',
-  border: '#2A313B',
-  borderSoft: '#222831',
-  textPrimary: '#F4F7FB',
-  textSecondary: '#A1ADB9',
-  textMuted: '#76808C',
-  success: '#2ED480',
-  warning: '#F3A93B',
-  danger: '#FF5D5D',
-  info: '#4A9DFF',
-  // Button fill: passes WCAG AA contrast with white text (4.8:1).
-  primary: '#2563EB',
-  purple: '#A273FF',
-  overlay: 'rgba(3, 4, 6, 0.84)',
-} as const;
+import { Appearance, ColorValue, DynamicColorIOS, Platform } from 'react-native';
+import { ColorKey, dark, light } from './palette';
 
-export const gradients = {
-  hero: ['#11151B', '#090B0F'] as const,
-  card: ['#171C23', '#101419'] as const,
-  accent: ['#4A9DFF', '#2ED480'] as const,
-} as const;
+export type Scheme = 'light' | 'dark';
+export type AppearancePref = 'system' | 'light' | 'dark';
+export const APPEARANCE_KEY = 'appearance-v1';
+
+/** On iPhone colors follow the live appearance. Elsewhere the scheme is fixed when the app loads. */
+function startScheme(): Scheme {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      const pref = window.localStorage.getItem(APPEARANCE_KEY);
+      if (pref === 'light' || pref === 'dark') return pref;
+    } catch {
+      // storage blocked
+    }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
+}
+export const fixedScheme = startScheme();
+
+const dynamic = (lightValue: string, darkValue: string): ColorValue =>
+  Platform.OS === 'ios' ? DynamicColorIOS({ light: lightValue, dark: darkValue }) : fixedScheme === 'dark' ? darkValue : lightValue;
+
+export const colors = Object.fromEntries(
+  (Object.keys(light) as ColorKey[]).map((key) => [key, dynamic(light[key], dark[key])]),
+) as Record<ColorKey, ColorValue>;
+
+function withAlpha(hex: string, alpha: number) {
+  const value = hex.replace('#', '');
+  const full = value.length === 3 ? value.split('').map((c) => c + c).join('') : value;
+  const n = parseInt(full.slice(0, 6), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+/** A see-through version of a palette color (status tints, glows). */
+export function tint(key: ColorKey, alpha: number): ColorValue {
+  return dynamic(withAlpha(light[key], alpha), withAlpha(dark[key], alpha));
+}
+
+/** Plain string for the current scheme, for places that need a real string (charts, gradients). */
+export function raw(key: ColorKey, scheme: Scheme = fixedScheme) {
+  return (scheme === 'dark' ? dark : light)[key];
+}
+
+/** Current scheme as plain strings, for props that can't take a live iOS color (tab tints, gauges). */
+export { usePalette } from './usePalette';
