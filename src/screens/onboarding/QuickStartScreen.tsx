@@ -3,7 +3,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../components/ui/Screen';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { sortByPriority } from '../../lib/compliance';
 
@@ -94,10 +94,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  rowOn: { borderColor: `${colors.success}66`, backgroundColor: `${colors.success}12` },
+  rowOn: { borderColor: tint('success', 0.4), backgroundColor: tint('success', 0.07) },
   rowTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
   rowMeta: { color: colors.textSecondary, fontSize: 12 },
   primary: { backgroundColor: colors.primary, borderRadius: 20, paddingVertical: 18, alignItems: 'center' },
-  primaryText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  primaryText: { color: colors.onPrimary, fontSize: 16, fontWeight: '800' },
   hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
 });

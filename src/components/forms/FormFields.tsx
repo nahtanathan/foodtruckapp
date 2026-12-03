@@ -1,6 +1,6 @@
 import { PropsWithChildren } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 
 export function Field({
   label,
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 80, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
-  dangerButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: `${colors.danger}55` },
-  buttonText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  dangerButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: tint('danger', 0.33) },
+  buttonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '800' },
   error: { color: colors.danger, fontSize: 13 },
 });

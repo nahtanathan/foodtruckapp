@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { FeedbackBox } from '../../components/forms/FeedbackBox';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
 import { SectionHeader } from '../../components/ui/SectionHeader';
-import { colors } from '../../constants/colors';
+import { AppearancePref, colors, tint } from '../../constants/colors';
+import { loadAppearance, setAppearance } from '../../lib/appearance';
 import { useAppState } from '../../core/AppProvider';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { confirmAction } from '../../components/forms/FormFields';
@@ -52,6 +53,9 @@ export function SettingsScreen() {
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
       <SettingsLink label="Inspection packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
 
+      <SectionHeader title="Appearance" caption="System follows your phone's light or dark setting." />
+      <AppearancePicker />
+
       <SectionHeader title="Notes for the team" caption="Bugs, confusing spots, ideas, or a rule that's wrong where you work." />
       <FeedbackBox kind="note" placeholder="What should we fix or add?" title="Send a note" />
 
@@ -70,7 +74,7 @@ export function SettingsScreen() {
                   setNotice(null);
                   updateBusiness({ notificationsEnabled: value });
                 }}
-                thumbColor={colors.textPrimary}
+                thumbColor="#FFFFFF"
                 trackColor={{ false: colors.border, true: colors.success }}
                 value={data.business.notificationsEnabled !== false}
               />
@@ -85,7 +89,7 @@ export function SettingsScreen() {
           <Text style={styles.value}>Email reminders</Text>
           <Switch
             onValueChange={(value) => updateBusiness({ emailRemindersEnabled: value })}
-            thumbColor={colors.textPrimary}
+            thumbColor="#FFFFFF"
             trackColor={{ false: colors.border, true: colors.success }}
             value={remindersOn}
           />
@@ -141,6 +145,43 @@ export function SettingsScreen() {
 
       <Disclaimer />
     </Screen>
+  );
+}
+
+const APPEARANCE_OPTIONS: { value: AppearancePref; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
+  { value: 'light', label: 'Light', icon: 'sunny-outline' },
+  { value: 'dark', label: 'Dark', icon: 'moon-outline' },
+];
+
+function AppearancePicker() {
+  const [pref, setPref] = useState<AppearancePref>('system');
+  useEffect(() => {
+    void loadAppearance().then(setPref);
+  }, []);
+  return (
+    <View accessibilityRole="radiogroup" style={styles.segment}>
+      {APPEARANCE_OPTIONS.map((option) => {
+        const on = option.value === pref;
+        return (
+          <Pressable
+            accessibilityLabel={`${option.label} appearance`}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            key={option.value}
+            onPress={() => {
+              if (on) return;
+              setPref(option.value);
+              void setAppearance(option.value);
+            }}
+            style={[styles.segmentItem, on && styles.segmentItemOn]}
+          >
+            <Ionicons color={on ? colors.textPrimary : colors.textMuted} name={option.icon} size={17} />
+            <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -210,6 +251,36 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 13,
     lineHeight: 18,
+  },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    padding: 5,
+    gap: 4,
+  },
+  segmentItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 15,
+  },
+  segmentItemOn: {
+    backgroundColor: tint('info', 0.14),
+  },
+  segmentText: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  segmentTextOn: {
+    color: colors.textPrimary,
+    fontWeight: '700',
   },
   secondaryButton: {
     borderWidth: 1,

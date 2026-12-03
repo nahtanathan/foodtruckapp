@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   ctaPrimary: { flex: 1, backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  ctaPrimaryText: { color: colors.textPrimary, fontWeight: '800' },
+  ctaPrimaryText: { color: colors.onPrimary, fontWeight: '800' },
   ctaSecondary: {
     flex: 1,
     borderWidth: 1,

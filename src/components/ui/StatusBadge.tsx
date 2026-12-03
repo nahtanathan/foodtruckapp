@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../constants/colors';
-import { getStatusTone } from '../../lib/compliance';
+import { colors, tint } from '../../constants/colors';
+import { getStatusToneKey } from '../../lib/compliance';
 import { DocumentStatus, RequirementStatus } from '../../types/models';
 
 type StatusBadgeProps = {
@@ -10,11 +10,11 @@ type StatusBadgeProps = {
 };
 
 export function StatusBadge({ label, status }: StatusBadgeProps) {
-  const tone = getStatusTone(status);
+  const key = getStatusToneKey(status);
 
   return (
-    <View style={[styles.badge, { backgroundColor: `${tone}1A`, borderColor: `${tone}55` }]}>
-      <Text style={[styles.label, { color: tone }]}>{label ?? status}</Text>
+    <View style={[styles.badge, { backgroundColor: tint(key, 0.12), borderColor: tint(key, 0.3) }]}>
+      <Text style={[styles.label, { color: colors[key] }]}>{label ?? status}</Text>
     </View>
   );
 }

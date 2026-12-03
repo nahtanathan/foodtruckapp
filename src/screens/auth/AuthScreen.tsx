@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
-import { colors, gradients } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { supabase } from '../../lib/supabase/client';
 
 type Mode = 'signIn' | 'signUp';
@@ -45,7 +44,7 @@ export function AuthScreen() {
 
   return (
     <Screen padded>
-      <LinearGradient colors={gradients.hero} style={styles.hero}>
+      <View style={styles.hero}>
         <View style={styles.heroIcon}>
           <Ionicons color={colors.textPrimary} name="restaurant" size={28} />
         </View>
@@ -53,7 +52,7 @@ export function AuthScreen() {
         <Text style={styles.heroBody}>
           Every permit, inspection, renewal and event document for your trucks, with reminders before anything expires.
         </Text>
-      </LinearGradient>
+      </View>
 
       <View style={styles.card}>
         <View style={styles.tabs}>
@@ -153,5 +152,5 @@ const styles = StyleSheet.create({
   },
   message: { fontSize: 13, lineHeight: 18 },
   button: { backgroundColor: colors.primary, borderRadius: 18, paddingVertical: 16, alignItems: 'center' },
-  buttonText: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  buttonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '800' },
 });

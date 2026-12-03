@@ -53,7 +53,7 @@ type ChipProps = {
   active: boolean;
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
-  dot?: string;
+  dot?: import('react-native').ColorValue;
   onPress: () => void;
 };
 
@@ -66,7 +66,7 @@ function Chip({ active, dot, icon, label, onPress }: ChipProps) {
       onPress={onPress}
       style={[styles.chip, active && styles.chipActive]}
     >
-      <Ionicons color={active ? colors.textPrimary : colors.textSecondary} name={icon} size={16} />
+      <Ionicons color={active ? colors.onPrimary : colors.textSecondary} name={icon} size={16} />
       <Text numberOfLines={1} style={[styles.label, active && styles.labelActive]}>
         {label}
       </Text>
@@ -76,7 +76,7 @@ function Chip({ active, dot, icon, label, onPress }: ChipProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.background, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  wrap: {},
   row: { paddingHorizontal: 16, paddingVertical: 10, gap: 8, alignItems: 'center' },
   chip: {
     flexDirection: 'row',
@@ -93,6 +93,6 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   add: { paddingHorizontal: 10 },
   label: { color: colors.textSecondary, fontSize: 14, fontWeight: '700', flexShrink: 1 },
-  labelActive: { color: colors.textPrimary },
+  labelActive: { color: colors.onPrimary },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

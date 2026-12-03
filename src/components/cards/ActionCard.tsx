@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 
 type ActionCardProps = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: `${colors.info}18`,
+    backgroundColor: tint('info', 0.09),
     alignItems: 'center',
     justifyContent: 'center',
   },

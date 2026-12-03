@@ -73,6 +73,6 @@ const styles = StyleSheet.create({
   },
   error: { color: colors.danger, fontSize: 13 },
   button: { backgroundColor: colors.primary, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  buttonText: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
+  buttonText: { color: colors.onPrimary, fontSize: 15, fontWeight: '800' },
   link: { color: colors.info, fontSize: 14, fontWeight: '600' },
 });

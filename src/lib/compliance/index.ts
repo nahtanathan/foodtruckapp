@@ -174,9 +174,9 @@ export function getHighestRiskTruck(
   );
 }
 
-export function getStatusTone(status: RequirementStatus | DocumentStatus) {
-  if (status === 'Valid' || status === 'Complete') return colors.success;
-  if (status === 'Expiring Soon' || status === 'Appointment Needed' || status === 'Waiting') return colors.warning;
+export function getStatusToneKey(status: RequirementStatus | DocumentStatus): 'success' | 'warning' | 'danger' | 'info' {
+  if (status === 'Valid' || status === 'Complete') return 'success';
+  if (status === 'Expiring Soon' || status === 'Appointment Needed' || status === 'Waiting') return 'warning';
   if (
     status === 'Expired' ||
     status === 'Failed' ||
@@ -184,9 +184,13 @@ export function getStatusTone(status: RequirementStatus | DocumentStatus) {
     status === 'Reinspection Needed' ||
     status === 'Missing'
   ) {
-    return colors.danger;
+    return 'danger';
   }
-  return colors.info;
+  return 'info';
+}
+
+export function getStatusTone(status: RequirementStatus | DocumentStatus) {
+  return colors[getStatusToneKey(status)];
 }
 
 // What stops a truck from operating comes first: health permit, then fire, then city permission, and so on.

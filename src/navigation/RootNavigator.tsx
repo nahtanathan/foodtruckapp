@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -33,7 +34,11 @@ import { OnboardingScreen } from '../screens/onboarding/OnboardingScreen';
 import { colors } from '../constants/colors';
 import { useAppState } from '../core/AppProvider';
 import { MainTabParamList, RootStackParamList } from './types';
-import { navigationTheme } from './theme';
+import { makeNavigationTheme } from './theme';
+import { Backdrop } from '../components/ui/Backdrop';
+import { InTabsContext } from '../components/ui/Screen';
+import { usePalette } from '../constants/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -44,10 +49,12 @@ function MainTabs() {
   const { expired, dismiss } = useExpiredDocuments();
   const showTop = showBar || expired.length > 0;
   return (
+    <InTabsContext.Provider value>
     <LocationBarContext.Provider value={showTop}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <Backdrop />
         {showTop ? (
-          <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background }}>
+          <SafeAreaView edges={['top']}>
             {showBar ? <LocationBar /> : null}
             <ExpiredBanner documents={expired} onDismiss={dismiss} />
           </SafeAreaView>
@@ -55,23 +62,51 @@ function MainTabs() {
         <MainTabNavigator />
       </View>
     </LocationBarContext.Provider>
+    </InTabsContext.Provider>
   );
 }
 
 function MainTabNavigator() {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
+      safeAreaInsets={{ bottom: 0 }}
       screenOptions={({ route }) => ({
         headerShown: false,
+        sceneStyle: { backgroundColor: 'transparent' },
+        // Floating frosted bar, like the rest of the glass UI.
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          position: 'absolute',
+          bottom: Math.max(insets.bottom - 6, 12),
+          marginHorizontal: 16,
           height: 76,
           paddingTop: 8,
           paddingBottom: 12,
+          paddingHorizontal: 4,
+          borderRadius: 24,
+          borderTopWidth: 0,
+          borderWidth: 1,
+          borderColor: palette.border,
+          backgroundColor: palette.tabBar,
+          shadowColor: palette.shadow,
+          shadowOpacity: 0.12,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 8,
         },
-        tabBarActiveTintColor: colors.textPrimary,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarBackground: () => (
+          <BlurView
+            intensity={60}
+            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 24, overflow: 'hidden' }}
+            tint={palette.scheme === 'dark' ? 'dark' : 'light'}
+          />
+        ),
+        tabBarLabelPosition: 'below-icon',
+        tabBarItemStyle: { paddingHorizontal: 0 },
+        tabBarLabelStyle: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', marginTop: 2 },
+        tabBarActiveTintColor: palette.textPrimary,
+        tabBarInactiveTintColor: palette.textMuted,
         tabBarIcon: ({ color, size }) => {
           const iconName = (() => {
             switch (route.name) {
@@ -102,6 +137,7 @@ function MainTabNavigator() {
 }
 
 export function RootNavigator() {
+  const { scheme } = usePalette();
   const { data, hasCompletedOnboarding, justOnboarded, status } = useAppState();
 
   const initialRoute = useMemo(
@@ -123,7 +159,7 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer key={hasCompletedOnboarding ? 'app' : 'setup'} theme={navigationTheme}>
+    <NavigationContainer key={hasCompletedOnboarding ? 'app' : 'setup'} theme={makeNavigationTheme(scheme)}>
       <Stack.Navigator
         initialRouteName={initialRoute}
         screenOptions={{

@@ -1,7 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { createElement } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, raw } from '../../constants/colors';
 
 type Props = {
   label: string;
@@ -58,7 +58,7 @@ export function DateField({ hint, label, mode = 'date', onChange, value }: Props
 
 const webInputStyle = {
   backgroundColor: colors.surface,
-  border: `1px solid ${colors.border}`,
+  border: `1px solid ${raw('borderSoft')}`,
   color: colors.textPrimary,
   padding: '12px 14px',
   borderRadius: 16,

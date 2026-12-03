@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   heroButtonText: {
-    color: colors.textPrimary,
+    color: colors.onPrimary,
     fontSize: 14,
     fontWeight: '700',
   },

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { cityPlace, countiesOf, countyLabel, countyPlace, stateName, US_STATES } from '../../lib/rules/places';
 import { getRules } from '../../lib/rules/store';
 import type { Jurisdiction } from '../../types/models';
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 8 },
-  chipOn: { backgroundColor: `${colors.success}14`, borderColor: `${colors.success}55` },
+  chipOn: { backgroundColor: tint('success', 0.08), borderColor: tint('success', 0.33) },
   chipText: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
   suggestions: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden' },
   suggestion: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderBottomWidth: 1, borderBottomColor: colors.border },

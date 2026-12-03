@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../constants/colors';
+import { colors, tint } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { getDocumentStatus } from '../../lib/compliance';
 import { formatDate } from '../../lib/dates';
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: colors.danger,
-    backgroundColor: `${colors.danger}14`,
+    backgroundColor: tint('danger', 0.08),
   },
   title: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
   body: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
