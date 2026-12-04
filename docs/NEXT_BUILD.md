@@ -3,6 +3,9 @@
 Builds are limited (15/month), so changes collect here until there's enough for a build.
 
 ## Waiting for the next build
+- FIX (critical): app crashed whenever the sign-in screen showed (sign out, delete account, or
+  launching while signed out). Screen used useIsFocused outside navigation. New signed-out e2e test.
+- Expo doctor fixes: react-native-worklets added, Expo patch updates.
 - Expired-document banner (red outline, dismissible) at the top of every tab; tap to replace.
 - Polish pass: no all-caps labels, status pills under titles, chevrons, clearer action names.
 - Daylight Glass look: soft color-wash background, frosted cards, floating frosted tab bar.

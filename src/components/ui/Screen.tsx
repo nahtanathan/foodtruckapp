@@ -1,6 +1,6 @@
-import { PropsWithChildren, ReactNode } from 'react';
+import { PropsWithChildren, ReactNode, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/colors';
 import { useLocationBarShown } from './LocationBar';
@@ -21,7 +21,7 @@ export function Screen({ children, footer, header, padded = true }: ScreenProps)
   const underBar = useLocationBarShown();
   const inTabs = useContext(InTabsContext);
   // Tab screens are see-through, so a tab that isn't showing must be hidden or it bleeds through.
-  const focused = useIsFocused();
+  const focused = useFocusedIfInNavigator();
   return (
     <SafeAreaView edges={underBar ? [] : ['top']} style={[styles.safeArea, inTabs && { backgroundColor: 'transparent' }, inTabs && !focused && styles.hidden]}>
       {inTabs ? null : <Backdrop />}
@@ -35,6 +35,26 @@ export function Screen({ children, footer, header, padded = true }: ScreenProps)
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
+}
+
+/**
+ * Like useIsFocused, but safe outside navigation (the sign-in screen renders before any navigator exists).
+ * useIsFocused throws there, which crashes a release build.
+ */
+function useFocusedIfInNavigator() {
+  const navigation = useContext(NavigationContext);
+  const [focused, setFocused] = useState(() => navigation?.isFocused() ?? true);
+  useEffect(() => {
+    if (!navigation) return;
+    setFocused(navigation.isFocused());
+    const offFocus = navigation.addListener('focus', () => setFocused(true));
+    const offBlur = navigation.addListener('blur', () => setFocused(false));
+    return () => {
+      offFocus();
+      offBlur();
+    };
+  }, [navigation]);
+  return focused;
 }
 
 const styles = StyleSheet.create({
