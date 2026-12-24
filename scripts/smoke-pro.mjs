@@ -14,8 +14,11 @@ try{
   await tap('Settings',true);
   await page.getByText('$100.05 in entered estimates',{exact:true}).filter({visible:true}).waitFor();
   if(await page.getByText('Permit Tracker Pro',{exact:true}).filter({visible:true}).count())throw Error('Billing leaked into disabled demo');
+  await page.getByText('$100.05 in entered estimates',{exact:true}).filter({visible:true}).evaluate(element=>element.scrollIntoView({block:'center'}));
   await page.screenshot({path:'/tmp/permit-budget-smoke.png'});
-  await tap('Inspection packet',true);
+  const packetButton=page.getByRole('button',{name:/Inspection packet/}).filter({visible:true}).last();
+  await packetButton.evaluate(element=>element.scrollIntoView({block:'center'}));
+  await packetButton.click();
   await page.getByText(/checklist entries • \d+ linked documents/).filter({visible:true}).waitFor();
   await page.screenshot({path:'/tmp/permit-packet-smoke.png'});
   if(bad.length)throw Error(bad.join('\n'));
