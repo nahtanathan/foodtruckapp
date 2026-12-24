@@ -1,9 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
-import { colors, tint } from '../../constants/colors';
+import { colors } from '../../constants/colors';
 import { supabase } from '../../lib/supabase/client';
 
 type Mode = 'signIn' | 'signUp';
@@ -16,7 +15,7 @@ export function AuthScreen() {
   const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
 
   const submit = async () => {
-    if (!supabase) return;
+    if (!supabase || busy) return;
     if (!email.trim() || password.length < 6) {
       setMessage({ text: 'Enter your email and a password of at least 6 characters.', tone: 'error' });
       return;
@@ -24,31 +23,32 @@ export function AuthScreen() {
     setBusy(true);
     setMessage(null);
     const credentials = { email: email.trim(), password };
-    const { data, error } =
-      mode === 'signUp'
-        ? await supabase.auth.signUp({
-            ...credentials,
-            options: Platform.OS === 'web' ? { emailRedirectTo: window.location.origin } : undefined,
-          })
+    try {
+      const { data, error } = mode === 'signUp'
+        ? await supabase.auth.signUp({ ...credentials, options: Platform.OS === 'web' ? { emailRedirectTo: window.location.origin } : undefined })
         : await supabase.auth.signInWithPassword(credentials);
-    setBusy(false);
-    if (error) {
-      setMessage({ text: error.message, tone: 'error' });
-      return;
-    }
-    if (mode === 'signUp' && !data.session) {
-      setMessage({ text: 'Check your email for a link to confirm your account, then sign in.', tone: 'info' });
-      setMode('signIn');
+      if (error) {
+        setMessage({ text: error.message, tone: 'error' });
+        return;
+      }
+      if (mode === 'signUp' && !data.session) {
+        setMessage({ text: 'Check your email for a link to confirm your account, then sign in.', tone: 'info' });
+        setMode('signIn');
+      }
+    } catch {
+      setMessage({ text: 'Unable to connect. Check your connection and try again.', tone: 'error' });
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <Screen padded>
       <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Ionicons color={colors.textPrimary} name="restaurant" size={28} />
+        <View style={styles.brandRow}>
+          <Text style={styles.brandName}>PERMIT TRACKER</Text>
         </View>
-        <Text style={styles.heroTitle}>Food Truck Permit Tracker</Text>
+        <Text style={styles.heroTitle}>Stay ready for every inspection.</Text>
         <Text style={styles.heroBody}>
           Every permit, inspection, renewal and event document for your trucks, with reminders before anything expires.
         </Text>
@@ -59,6 +59,9 @@ export function AuthScreen() {
           {(['signUp', 'signIn'] as const).map((value) => (
             <Pressable
               key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: mode === value, disabled: busy }}
+              disabled={busy}
               onPress={() => {
                 setMode(value);
                 setMessage(null);
@@ -74,6 +77,7 @@ export function AuthScreen() {
 
         <TextInput
           accessibilityLabel="Email"
+          editable={!busy}
           autoCapitalize="none"
           autoComplete="email"
           inputMode="email"
@@ -85,6 +89,7 @@ export function AuthScreen() {
         />
         <TextInput
           accessibilityLabel="Password"
+          editable={!busy}
           autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
           onChangeText={setPassword}
           onSubmitEditing={submit}
@@ -96,14 +101,14 @@ export function AuthScreen() {
         />
 
         {message ? (
-          <Text style={[styles.message, { color: message.tone === 'error' ? colors.danger : colors.info }]}>
+          <Text accessibilityLiveRegion="polite" style={[styles.message, { color: message.tone === 'error' ? colors.danger : colors.info }]}>
             {message.text}
           </Text>
         ) : null}
 
-        <Pressable disabled={busy} onPress={submit} style={[styles.button, busy && { opacity: 0.6 }]}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={submit} style={[styles.button, busy && { opacity: 0.6 }]}>
           {busy ? (
-            <ActivityIndicator color={colors.textPrimary} />
+            <ActivityIndicator color={colors.onPrimary} />
           ) : (
             <Text style={styles.buttonText}>{mode === 'signUp' ? 'Create account' : 'Sign in'}</Text>
           )}
@@ -116,15 +121,9 @@ export function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: 28, padding: 24, borderWidth: 1, borderColor: colors.border, gap: 14 },
-  heroIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  hero: { paddingVertical: 22, gap: 14 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandName: { color: colors.textPrimary, fontWeight: '800', fontSize: 13, letterSpacing: 1.2 },
   heroTitle: { color: colors.textPrimary, fontSize: 28, fontWeight: '800' },
   heroBody: { color: colors.textSecondary, fontSize: 15, lineHeight: 22 },
   card: {

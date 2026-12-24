@@ -93,7 +93,10 @@ export function PacketScreen() {
                   : 'No document on file'}
               </Text>
             </View>
-            <StatusBadge status={document ? getDocumentStatus(document) : getRequirementStatus(requirement)} />
+            <StatusBadge
+              status={document ? getDocumentStatus(document) : getRequirementStatus(requirement)}
+              label={!document && ['Valid', 'Complete'].includes(getRequirementStatus(requirement)) ? 'Marked done' : undefined}
+            />
           </Pressable>
         );
       })}

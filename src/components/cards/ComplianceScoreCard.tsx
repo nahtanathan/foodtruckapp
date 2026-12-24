@@ -14,8 +14,8 @@ export function ComplianceScoreCard({ breakdown, subtitle }: ComplianceScoreCard
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.eyebrow}>Readiness</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.eyebrow}>Checklist readiness</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
         <View style={[styles.scoreBubble, { borderColor: tint(toneKey, 0.3), backgroundColor: tint(toneKey, 0.1) }]}>
@@ -26,11 +26,11 @@ export function ComplianceScoreCard({ breakdown, subtitle }: ComplianceScoreCard
       <View style={styles.grid}>
         <Metric
           color={breakdown.overdueItems + breakdown.failedItems ? colors.danger : colors.textPrimary}
-          label="To do"
+          label="Open issues"
           value={breakdown.missingItems + breakdown.unknownItems + breakdown.overdueItems + breakdown.failedItems}
         />
         <Metric color={breakdown.expiringSoonItems ? colors.warning : colors.textPrimary} label="Due soon" value={breakdown.expiringSoonItems} />
-        <Metric color={colors.success} label="Done" value={breakdown.validItems} />
+        <Metric color={colors.success} label="On track" value={breakdown.validItems} />
       </View>
     </View>
   );
@@ -47,7 +47,8 @@ function Metric({ color, label, value }: { color?: import('react-native').ColorV
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 28,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
     padding: 20,
     borderWidth: 1,
     borderColor: colors.border,
@@ -89,10 +90,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   metric: {
-    width: '30%',
-    minWidth: 84,
+    flex: 1,
+    minWidth: 76,
     backgroundColor: colors.backgroundElevated,
-    borderRadius: 18,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 14,
     borderWidth: 1,

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../constants/colors';
+import { getRequirementStatus } from '../../lib/compliance';
 import { formatDate } from '../../lib/dates';
 import { Requirement } from '../../types/models';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -17,7 +18,7 @@ export function RequirementRow({ onPress, requirement, truckLabel }: Requirement
       <View style={styles.copy}>
         <Text style={styles.title}>{requirement.title}</Text>
         <View style={styles.metaRow}>
-          <StatusBadge status={requirement.status} />
+          <StatusBadge status={getRequirementStatus(requirement)} />
           <Text numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>
           {[
             truckLabel ?? (requirement.appliesTo === 'business' ? 'Whole business' : undefined),

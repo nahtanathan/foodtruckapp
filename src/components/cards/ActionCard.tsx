@@ -6,15 +6,16 @@ type ActionCardProps = {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress: () => void;
+  prominent?: boolean;
 };
 
-export function ActionCard({ icon, label, onPress }: ActionCardProps) {
+export function ActionCard({ icon, label, onPress, prominent = false }: ActionCardProps) {
   return (
-    <Pressable onPress={onPress} style={styles.card}>
-      <View style={styles.iconWrap}>
-        <Ionicons color={colors.info} name={icon} size={18} />
+    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, prominent && styles.prominent, pressed && { opacity: 0.8 }]}>
+      <View style={[styles.iconWrap, prominent && { backgroundColor: tint('onPrimary', 0.12) }]}>
+        <Ionicons color={prominent ? colors.onPrimary : colors.info} name={icon} size={18} />
       </View>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, prominent && { color: colors.onPrimary }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -22,14 +23,16 @@ export function ActionCard({ icon, label, onPress }: ActionCardProps) {
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    minWidth: '47%',
+    minWidth: '46%',
+    minHeight: 88,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 14,
-    gap: 12,
+    gap: 10,
   },
+  prominent: { backgroundColor: colors.primary, borderColor: colors.primary },
   iconWrap: {
     width: 36,
     height: 36,
