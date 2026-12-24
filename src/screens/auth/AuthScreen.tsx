@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
 import { colors } from '../../constants/colors';
@@ -46,6 +46,7 @@ export function AuthScreen() {
     <Screen padded>
       <View style={styles.hero}>
         <View style={styles.brandRow}>
+          <Image source={require('../../../assets/icon.png')} accessible={false} style={styles.brandIcon} />
           <Text style={styles.brandName}>PERMIT TRACKER</Text>
         </View>
         <Text style={styles.heroTitle}>Stay ready for every inspection.</Text>
@@ -123,6 +124,7 @@ export function AuthScreen() {
 const styles = StyleSheet.create({
   hero: { paddingVertical: 22, gap: 14 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandIcon: { width: 46, height: 46, borderRadius: 11 },
   brandName: { color: colors.textPrimary, fontWeight: '800', fontSize: 13, letterSpacing: 1.2 },
   heroTitle: { color: colors.textPrimary, fontSize: 28, fontWeight: '800' },
   heroBody: { color: colors.textSecondary, fontSize: 15, lineHeight: 22 },
