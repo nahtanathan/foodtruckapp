@@ -10,7 +10,7 @@ export const billingBuildEnabled = Platform.OS === 'ios' &&
 
 export const REFERRAL_TERMS_VERSION = '2026-12-pilot-v1';
 export type BillingState = {
-  enabled: boolean; grandfathered: boolean; referralClaimed: boolean; shareCode: string | null;
+  enabled: boolean; sandboxTester: boolean; grandfathered: boolean; referralClaimed: boolean; shareCode: string | null;
   referralEnrollmentEnabled: boolean; referralEnrolled: boolean; referralClaimCount: number;
   referralPendingCents: number; referralPaidCents: number;
 };
@@ -28,7 +28,7 @@ export async function billingState(userId: string): Promise<BillingState> {
   const db = await assertIdentity(userId);
   const {data,error} = await db.rpc('permit_billing_state');
   if (error || !data || typeof data.enabled !== 'boolean') throw new Error('Billing is not ready yet.');
-  return {enabled:data.enabled,grandfathered:!!data.grandfathered,referralClaimed:!!data.referralClaimed,
+  return {enabled:data.enabled,sandboxTester:data.sandboxTester===true,grandfathered:!!data.grandfathered,referralClaimed:!!data.referralClaimed,
     shareCode:typeof data.shareCode==='string' ? data.shareCode : null,
     referralEnrollmentEnabled:data.referralEnrollmentEnabled===true,referralEnrolled:data.referralEnrolled===true,
     referralClaimCount:nonnegativeInteger(data.referralClaimCount),referralPendingCents:nonnegativeInteger(data.referralPendingCents),referralPaidCents:nonnegativeInteger(data.referralPaidCents)};

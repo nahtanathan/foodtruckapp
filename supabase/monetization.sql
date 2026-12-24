@@ -8,6 +8,13 @@ create table if not exists public.permit_billing_config (
 -- Independent launch switch for general referral enrollment; default off.
 alter table public.permit_billing_config add column if not exists referral_enrollment_enabled boolean not null default false;
 insert into public.permit_billing_config (id, enabled) values (true, false) on conflict do nothing;
+-- Dedicated synthetic TestFlight accounts only; never a regular customer.
+-- Empty by default. Only service-role/admin can enroll or expire a tester.
+-- Retain these IDs to exclude test accounts from referral accounting permanently.
+create table if not exists public.permit_billing_sandbox_accounts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  expires_at timestamptz not null
+);
 create table if not exists public.permit_billing_grandfathered (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
@@ -86,7 +93,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['permit_billing_config','permit_billing_grandfathered','permit_billing_migrations','permit_referral_codes','permit_referral_enrollments','permit_referral_claims','permit_billing_events','permit_referral_commissions'] loop
+  foreach t in array array['permit_billing_config','permit_billing_sandbox_accounts','permit_billing_grandfathered','permit_billing_migrations','permit_referral_codes','permit_referral_enrollments','permit_referral_claims','permit_billing_events','permit_referral_commissions'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select, insert, update, delete on public.%I to service_role', t);
@@ -95,11 +102,22 @@ end $$;
 
 create or replace function public.permit_billing_state()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare uid uuid := auth.uid();
+declare uid uuid := auth.uid(); live boolean; test_account boolean; sandbox_enabled boolean;
 begin
   if uid is null then raise exception 'Sign in required'; end if;
+  live := coalesce((select enabled from public.permit_billing_config where id), false);
+  test_account := exists(select 1 from public.permit_billing_sandbox_accounts where user_id=uid);
+  sandbox_enabled := test_account and not live and exists(
+    select 1 from public.permit_billing_sandbox_accounts where user_id=uid and expires_at>now());
+  if test_account then
+    return jsonb_build_object('enabled',sandbox_enabled,'sandboxTester',sandbox_enabled,
+      'grandfathered',false,'referralClaimed',false,'shareCode',null,
+      'referralEnrollmentEnabled',false,'referralEnrolled',false,
+      'referralClaimCount',0,'referralPendingCents',0,'referralPaidCents',0);
+  end if;
   return jsonb_build_object(
-    'enabled', coalesce((select enabled from public.permit_billing_config where id), false),
+    'enabled', live,
+    'sandboxTester', false,
     'grandfathered', exists(select 1 from public.permit_billing_grandfathered where user_id = uid),
     'referralClaimed', exists(select 1 from public.permit_referral_claims where buyer_id = uid),
     'shareCode', (select code from public.permit_referral_codes where referrer_user_id = uid and active order by code limit 1),
@@ -120,6 +138,7 @@ returns text language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); existing public.permit_referral_codes%rowtype; new_id uuid; new_code text;
 begin
   if uid is null then raise exception 'Sign in required'; end if;
+  if exists(select 1 from public.permit_billing_sandbox_accounts where user_id=uid) then raise exception 'Sandbox account cannot participate in referrals'; end if;
   if not coalesce((select enabled and referral_enrollment_enabled from public.permit_billing_config where id),false) then
     raise exception 'Referral enrollment is not open';
   end if;
@@ -147,6 +166,7 @@ returns text language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); partner public.permit_referral_codes%rowtype;
 begin
   if uid is null then raise exception 'Sign in required'; end if;
+  if exists(select 1 from public.permit_billing_sandbox_accounts where user_id=uid) then raise exception 'Sandbox account cannot participate in referrals'; end if;
   if not coalesce((select enabled from public.permit_billing_config where id), false) then raise exception 'Referrals not available yet'; end if;
   perform pg_advisory_xact_lock(hashtextextended(uid::text, 0));
   if exists(select 1 from public.permit_referral_claims where buyer_id = uid) then return 'already_claimed'; end if;
@@ -171,6 +191,8 @@ create or replace function public.permit_record_billing_event(
 ) returns void language plpgsql security definer set search_path = '' as $$
 declare claim public.permit_referral_claims%rowtype; inserted integer;
 begin
+  -- Synthetic testers can never create actual billing events or commissions.
+  if exists(select 1 from public.permit_billing_sandbox_accounts where user_id=p_buyer_id) then return; end if;
   perform pg_advisory_xact_lock(hashtextextended(p_buyer_id::text, 0));
   insert into public.permit_billing_events(event_id,buyer_id,event_type,product_id,transaction_id,
      original_transaction_id,purchased_at,currency,price_cents,cancel_reason)

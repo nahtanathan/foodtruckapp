@@ -30,7 +30,7 @@ export function ProCard({userId}:{userId:string}) {
   },[userId,refreshBillingAccess]);
   useEffect(()=>{ if (billingBuildEnabled) void refresh(); },[refresh]);
   if (!billingBuildEnabled) return null;
-  if (state && !state.enabled) return null;
+  if (!state || !state.enabled) return null; // No paywall while state is unresolved or disabled.
   const action = async (task:()=>Promise<void>) => {
     if (busy) return;
     setBusy(true);setNotice('');
@@ -40,6 +40,7 @@ export function ProCard({userId}:{userId:string}) {
   };
   return <View style={s.card}>
     <Text style={s.title}>Permit Tracker Pro</Text>
+    {state?.sandboxTester ? <Text style={s.meta}>Sandbox test account. Only use Apple TestFlight or an approved sandbox build. No real referral payouts.</Text> : null}
     {state?.grandfathered ? <Text style={s.meta}>Your existing free access is preserved.</Text> : null}
     <Text style={s.meta}>Pro supports up to two active units. Free supports one. Saved documents, reminders, inspection packets and previously created units remain accessible.</Text>
     {busy ? <ActivityIndicator color={colors.info}/> : null}
@@ -71,7 +72,7 @@ export function ProCard({userId}:{userId:string}) {
       </> : null}
     </View>:null}
 
-    {state?.enabled && !state.referralClaimed && !access?.proActive ? <View style={{gap:8}}>
+    {state?.enabled && !state.sandboxTester && !state.referralClaimed && !access?.proActive ? <View style={{gap:8}}>
       <Text style={s.meta}>Were you referred? Enter the code before your first purchase (optional). The referrer may receive a commission; it does not unlock paid features.</Text>
       <TextInput accessibilityLabel="Referral code" autoCapitalize="characters" autoCorrect={false} maxLength={32} onChangeText={setCode} placeholder="Referral code" placeholderTextColor={colors.textMuted} value={code} style={s.input}/>
       <Pressable accessibilityRole="button" disabled={busy || !code.trim()} onPress={()=>void action(async()=>{setState(await claimReferral(userId,code));setCode('');setNotice('Referral recorded.');})} style={s.button}><Text style={s.buttonText}>Apply referral code</Text></Pressable>

@@ -17,7 +17,11 @@ Deno.serve(async (req) => {
   const key = Deno.env.get('PERMIT_RC_SERVER_API_KEY');
   if (!key) return new Response('Billing not configured',{status:503});
   try {
-    const environment=Deno.env.get('PERMIT_BILLING_ALLOW_SANDBOX')==='true'?'sandbox':'production';
+    // The user cannot select an environment from the HTTP body. Only the
+    // private operator-maintained, expiring test allowlist may select sandbox.
+    if(state.sandboxTester===true && Deno.env.get('PERMIT_BILLING_ALLOW_SANDBOX')!=='true')
+      return new Response('Sandbox verification disabled',{status:503});
+    const environment=state.sandboxTester===true?'sandbox':'production';
     return Response.json(await readRevenueCatAccess(fetch,key,user.id,environment));
   } catch { return new Response('Subscription status unavailable',{status:503}); }
 });
