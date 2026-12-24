@@ -35,5 +35,7 @@ check('label above with noise rows', ['MOBILE FOOD VENDOR PERMIT', 'Effective Da
 check('fire certificate mentioning extinguishers', ['Hoover Fire Department', 'Mobile food unit fire inspection', 'CERTIFICATE OF FIRE INSPECTION', 'Inspected for hood suppression', 'and portable extinguishers.', 'Inspection Date   Expires', 'December 1, 2026   December 8, 2026'],
   { documentType: 'Certificate', issueDate: '2026-12-01', expirationDate: '2026-12-08' });
 check('truck by name', ['Permit', 'Unit: Test Kitchen 1', 'exp 1-15-27'], { expirationDate: '2027-01-15' });
+check('blank Hoover application is not an issued permit', ['City of Hoover', 'MOBILE FOOD VENDOR PERMIT APPLICATION', 'Jefferson County Department of Health permit required', 'Date 12/19/2026', 'FOR OFFICE USE ONLY'], { documentType: 'Other', isApplicationForm: true, issueDate: undefined, expirationDate: undefined, number: undefined });
+check('issued permit mentions application instructions only in fine print', ['City of Hoover', 'MOBILE FOOD VENDOR PERMIT', 'Permit No: 2026-12345', 'Issued: 12/19/2026', 'Expires: 12/19/2027', 'This permit is not transferable', 'Application must be filed for renewals'], { documentType: 'Permit', isApplicationForm: undefined, expirationDate: '2027-12-19' });
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

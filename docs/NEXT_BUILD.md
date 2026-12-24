@@ -48,3 +48,10 @@ Builds are limited (15/month), so changes collect here until there's enough for 
 
 ## To do (from testing)
 - (add notes here)
+
+## 1.3.0 candidate — December 24
+- Apply Pro branch changes on top of #24 (sign-in crash fix).
+- Consent regression: email preferences are off unless explicitly true. Server sends only with PERMIT_EMAIL_REMINDERS_LIVE=true, a valid cron secret and opted-in user; archived/missing trucks are excluded. Existing opted-in users can revoke consent even when the app rollout is off. No real email has been sent in testing.
+- Keep EXPO_PUBLIC_EMAIL_REMINDERS_LIVE and EXPO_PUBLIC_PERMIT_BILLING_LIVE off until sandbox/staging QA, user data/privacy review, and App Store product setup are complete.
+- Native release requires Xcode 26/iOS 26 SDK or newer today; April 2027 iOS 27 SDK requirement is a separate upgrade task. Do not claim an iOS build from a Metro export.
+- Application-form scan protection: a clear application heading is treated as Other, with no inferred permit number or expiration and no proof/replacement link. Upload is blocked while OCR is reading; if an application is chosen from a proof slot, return to general Documents to save it separately. Tested using synthetic Hoover-like text and issued-permit negative controls; physical OCR on iPhone still required.

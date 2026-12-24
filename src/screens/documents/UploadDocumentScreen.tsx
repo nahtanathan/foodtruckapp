@@ -63,6 +63,7 @@ export function UploadDocumentScreen() {
   const [linkedRequirementId, setLinkedRequirementId] = useState<string | undefined>(undefined);
   const [reading, setReading] = useState(false);
   const [scanNote, setScanNote] = useState<{ found: string[]; message: string } | null>(null);
+  const [applicationForm, setApplicationForm] = useState(false);
   const [fromScan, setFromScan] = useState<{ issue?: boolean; expiration?: boolean }>({});
   const proofOptions = useMemo(() => {
     if (requirement || replacing) return [];
@@ -82,6 +83,20 @@ export function UploadDocumentScreen() {
       return;
     }
     const result = parseScan(rows, data.trucks.filter((truck) => truck.active));
+    setApplicationForm(result.isApplicationForm === true);
+    if (result.isApplicationForm) {
+      setLinkedRequirementId(undefined);
+      setFromScan({});
+      if (!requirement && !replacing) {
+        setDocumentType('Other');
+        if (titleIsGuess && result.title) setTitleValue(result.title);
+        setIssueDate('');
+        setExpirationTouched(true);
+        setExpirationInput('');
+      }
+      setScanNote({ found: [], message: 'This looks like an application form, not an issued permit or certificate. Save it separately under Other; it cannot complete or replace issued proof.' });
+      return;
+    }
     const found: string[] = [];
     const scanned: { issue?: boolean; expiration?: boolean } = {};
     if (result.expirationDate) {
@@ -136,6 +151,8 @@ export function UploadDocumentScreen() {
 
   const takeFile = async (picked: PickedFile, readRows: () => Promise<string[] | null>) => {
     setFile(picked);
+    setApplicationForm(false);
+    setLinkedRequirementId(undefined);
     if (titleIsGuess && !title) setTitleValue(picked.name.replace(/\.[^.]+$/, ''));
     if (!canReadDocuments) return;
     setReading(true);
@@ -165,8 +182,13 @@ export function UploadDocumentScreen() {
   };
 
   const save = async () => {
+    if (reading || busy) return;
     if (!file) {
       setError(Platform.OS === 'web' ? 'Choose a PDF or photo first.' : 'Take a photo or choose a file first.');
+      return;
+    }
+    if (applicationForm && (requirement || replacing)) {
+      setError('This appears to be an application form. Go back and upload it as a new document under Other instead of replacing or completing issued proof.');
       return;
     }
     if (!title.trim()) {
@@ -193,16 +215,16 @@ export function UploadDocumentScreen() {
         id,
         businessId: data.business.id,
         truckId,
-        requirementId: requirement?.id ?? replacing?.requirementId ?? linkedRequirementId,
+        requirementId: applicationForm ? undefined : requirement?.id ?? replacing?.requirementId ?? linkedRequirementId,
         eventId: replacing?.eventId,
         title: title.trim(),
-        documentType,
+        documentType: applicationForm ? 'Other' : documentType,
         fileUrl: path ? '' : file.uri,
         filePath: path,
         mimeType: file.mimeType,
         status: 'Valid',
-        issueDate: issue,
-        expirationDate: expiration,
+        issueDate: applicationForm ? undefined : issue,
+        expirationDate: applicationForm ? undefined : expiration,
         version: 1,
         isCurrent: true,
         uploadedBy: userId ?? 'preview_user',
@@ -283,6 +305,7 @@ export function UploadDocumentScreen() {
       {Platform.OS !== 'web' ? (
         <Pressable
           accessibilityRole="button"
+          disabled={reading || busy}
           onPress={() => choose(canScanWithCamera ? 'scan' : 'camera')}
           style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.primary }]}
         >
@@ -292,7 +315,7 @@ export function UploadDocumentScreen() {
           </Text>
         </Pressable>
       ) : null}
-      <Pressable onPress={() => choose('file')} style={styles.pickButton}>
+      <Pressable disabled={reading || busy} onPress={() => choose('file')} style={styles.pickButton}>
         <Text style={styles.pickTitle}>{file ? file.name : Platform.OS === 'web' ? 'Choose a PDF or photo' : 'Or choose a file'}</Text>
         <Text style={styles.pickMeta}>
           {file ? `${Math.max(1, Math.round(file.size / 1024))} KB • tap to change` : 'Permits, certificates, inspection reports, COIs'}
@@ -314,8 +337,8 @@ export function UploadDocumentScreen() {
 
       <Text style={styles.label}>Type</Text>
       <View style={styles.chips}>
-        {pickableTypes.map((type) => (
-          <FilterChip key={type} active={documentType === type} label={type} onPress={() => setDocumentType(type)} />
+        {(applicationForm ? ['Other'] as const : pickableTypes).map((type) => (
+          <FilterChip key={type} active={(applicationForm ? 'Other' : documentType) === type} label={type} onPress={() => setDocumentType(type)} />
         ))}
       </View>
 
@@ -327,6 +350,7 @@ export function UploadDocumentScreen() {
         ))}
       </View>
 
+      {!applicationForm ? <>
       <DateField
         hint={fromScan.issue ? 'From the document. Check it matches.' : undefined}
         label="Issue date"
@@ -351,7 +375,8 @@ export function UploadDocumentScreen() {
         }}
         value={expirationDate}
       />
-      {proofOptions.length ? (
+      </> : null}
+      {!applicationForm && proofOptions.length ? (
         <>
           <Text style={styles.label}>Counts as proof for</Text>
           <View style={styles.chips}>
@@ -371,8 +396,8 @@ export function UploadDocumentScreen() {
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Pressable disabled={busy} onPress={save} style={[styles.saveButton, busy && { opacity: 0.6 }]}>
-        {busy ? <ActivityIndicator color={colors.textPrimary} /> : <Text style={styles.saveText}>Upload</Text>}
+      <Pressable disabled={busy || reading || (applicationForm && !!(requirement || replacing))} onPress={save} style={[styles.saveButton, (busy || reading || (applicationForm && !!(requirement || replacing))) && { opacity: 0.6 }]}>
+        {busy ? <ActivityIndicator color={colors.textPrimary} /> : <Text style={styles.saveText}>{applicationForm ? (requirement || replacing ? "Upload separately as Other" : "Save application separately") : "Upload"}</Text>}
       </Pressable>
     </Screen>
   );

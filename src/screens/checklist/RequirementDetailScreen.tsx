@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
 import { Disclaimer } from '../../components/ui/Disclaimer';
@@ -10,12 +10,14 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { colors, tint } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import { formatDate } from '../../lib/dates';
+import { formatRenewalFee, parseRenewalFee } from '../../lib/permitBudget';
 
 export function RequirementDetailScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { data, updateRequirement } = useAppState();
   const [expiration, setExpiration] = useState('');
+  const [feeInput, setFeeInput] = useState('');
 
   const requirement = data.requirements.find((item) => item.id === route.params.requirementId);
 
@@ -146,6 +148,55 @@ export function RequirementDetailScreen() {
         ]}
         title="Requirement detail"
       />
+
+      {requirement.sourceUrl && /^https?:\/\//i.test(requirement.sourceUrl) ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(requirement.sourceUrl!).catch(() => Alert.alert('Could not open the source', 'Check the address with the issuing office.'))}
+          style={styles.actionButton}
+        >
+          <Text style={[styles.actionText, { color: colors.info }]}>Open agency / source website</Text>
+        </Pressable>
+      ) : null}
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Permit budget</Text>
+        <Text style={styles.emptyText}>
+          {requirement.estimatedRenewalFeeCents == null
+            ? 'Next fee: not entered'
+            : 'Next fee estimate: ' + formatRenewalFee(requirement.estimatedRenewalFeeCents)}
+          {'\n'}Use the amount quoted by the agency. This is your estimate, not an official fee.
+        </Text>
+        <TextInput
+          accessibilityLabel="Estimated permit fee in dollars"
+          keyboardType="decimal-pad"
+          onChangeText={setFeeInput}
+          placeholder="e.g. 100.00"
+          placeholderTextColor={colors.textMuted}
+          style={styles.dateInput}
+          value={feeInput}
+        />
+        <Pressable
+          accessibilityRole="button"
+          disabled={!feeInput.trim()}
+          onPress={() => {
+            try {
+              updateRequirement(requirement.id, { estimatedRenewalFeeCents: parseRenewalFee(feeInput) });
+              setFeeInput('');
+            } catch (error) {
+              Alert.alert('Check the amount', error instanceof Error ? error.message : 'Enter a dollar amount.');
+            }
+          }}
+          style={[styles.actionButton, !feeInput.trim() && { opacity: 0.5 }]}
+        >
+          <Text style={styles.actionText}>Save fee estimate</Text>
+        </Pressable>
+        {requirement.estimatedRenewalFeeCents != null ? (
+          <Pressable accessibilityRole="button" onPress={() => { updateRequirement(requirement.id, { estimatedRenewalFeeCents: undefined }); setFeeInput(''); }}>
+            <Text style={styles.linkText}>Clear estimate</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Linked documents</Text>

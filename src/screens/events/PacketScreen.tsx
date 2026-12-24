@@ -24,7 +24,7 @@ export function PacketScreen() {
     eventId: route.params?.eventId,
     truckId: route.params?.truckId ?? (selectedTruckId !== 'all' ? selectedTruckId : undefined),
   });
-  const { event, truckIds, requirements, docFor, ready } = packet;
+  const { event, truckIds, requirements, docFor } = packet;
   const share = async () => {
     setSharing(true);
     try {
@@ -71,7 +71,7 @@ export function PacketScreen() {
         </Text>
         {event ? <Text style={styles.meta}>{event.location}</Text> : null}
         <Text style={styles.score}>
-          {ready} of {requirements.length} items ready
+          {requirements.length} checklist entries • {new Set(requirements.map((req) => docFor(req.id)?.id).filter(Boolean)).size} linked documents
         </Text>
       </View>
 
@@ -98,7 +98,7 @@ export function PacketScreen() {
         );
       })}
 
-      <Text style={styles.meta}>The packet includes a copy of each document on file, after the summary page.</Text>
+      <Text style={styles.meta}>The packet identifies missing and incomplete copies. iPhone exports up to 15 pages per PDF; web may not render PDFs. Keep the full original available.</Text>
     </Screen>
   );
 }

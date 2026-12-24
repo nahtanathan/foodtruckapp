@@ -9,6 +9,7 @@
 //   APP_URL          the app's web address, for the "Open the app" link
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { maySendEmailReminders, shouldRemindForTruck } from '../_shared/email-reminder-policy.ts';
 
 const REMIND_AT = new Set([60, 30, 14, 7, 1, 0, -7]);
 
@@ -33,9 +34,13 @@ function escapeHtml(value: string) {
 }
 
 Deno.serve(async (request) => {
-  if (request.headers.get('x-cron-secret') !== Deno.env.get('CRON_SECRET')) {
+  const cronSecret = Deno.env.get('CRON_SECRET');
+  if (!cronSecret || request.headers.get('x-cron-secret') !== cronSecret) {
     return new Response('Forbidden', { status: 403 });
   }
+
+  const rollout = Deno.env.get('PERMIT_EMAIL_REMINDERS_LIVE');
+  if (rollout !== 'true') return Response.json({ sent: 0, disabled: true });
 
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const resendKey = Deno.env.get('RESEND_API_KEY')!;
@@ -51,7 +56,7 @@ Deno.serve(async (request) => {
 
   for (const row of rows ?? []) {
     const workspace = row.data as any;
-    if (workspace?.business?.emailRemindersEnabled === false) continue;
+    if (!maySendEmailReminders(rollout, workspace?.business?.emailRemindersEnabled)) continue;
 
     const { data: owner } = await supabase.auth.admin.getUserById(row.owner_id);
     const email = owner?.user?.email;
@@ -61,14 +66,14 @@ Deno.serve(async (request) => {
     const items: Item[] = [];
 
     for (const requirement of workspace.requirements ?? []) {
-      if (!requirement.expirationDate || requirement.status === 'Not Applicable') continue;
+      if (!requirement.expirationDate || requirement.status === 'Not Applicable' || !shouldRemindForTruck(requirement.truckId, workspace.trucks)) continue;
       const daysLeft = daysUntil(requirement.expirationDate, today);
       if (REMIND_AT.has(daysLeft)) {
         items.push({ title: requirement.title, truck: truckName(requirement.truckId), expires: requirement.expirationDate, daysLeft, kind: 'Checklist' });
       }
     }
     for (const document of workspace.documents ?? []) {
-      if (!document.expirationDate || !document.isCurrent || document.requirementId) continue;
+      if (!document.expirationDate || !document.isCurrent || document.requirementId || document.status === 'Archived' || !shouldRemindForTruck(document.truckId, workspace.trucks)) continue;
       const daysLeft = daysUntil(document.expirationDate, today);
       if (REMIND_AT.has(daysLeft)) {
         items.push({ title: document.title, truck: truckName(document.truckId), expires: document.expirationDate, daysLeft, kind: 'Document' });

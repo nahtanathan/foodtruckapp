@@ -1,4 +1,5 @@
 import { Session } from '@supabase/supabase-js';
+import { AppState } from 'react-native';
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mockData } from '../data/mockData';
 import { calculateComplianceScore } from '../lib/compliance';
@@ -7,6 +8,8 @@ import { deleteAllFiles } from '../lib/documents/storage';
 import { clearOfflineCopies } from '../lib/documents/offline';
 import { cancelAllPhoneReminders, requestReminderPermission, syncPhoneReminders } from '../lib/notifications';
 import { supabase } from '../lib/supabase/client';
+import { billingBuildEnabled, billingState, verifiedAccess } from '../lib/monetization/client';
+import { canCreateUnit, type UnitAllowance } from '../lib/monetization/policy';
 import { createTruck, createWorkspace, mergePlaces, OnboardingInput } from '../lib/workspace/createWorkspace';
 import { syncRequirements, SyncChange } from '../lib/rules/engine';
 import { withStates } from '../lib/rules/places';
@@ -58,6 +61,7 @@ type AppContextValue = {
   deleteRecord: (key: RecordKey, id: string) => void;
   removeDocument: (documentId: string) => void;
   userId: string | null;
+  refreshBillingAccess: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<string | null>;
   scopedRequirements: Requirement[];
@@ -92,6 +96,39 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [justOnboarded, setJustOnboarded] = useState(false);
   const dataRef = useRef<AppSeed>(data);
   const toast = useToast();
+
+  const allowanceRef = useRef<UnitAllowance>(null);
+  const billingUserRef = useRef<string | null>(null);
+  const billingRefreshGeneration = useRef(0);
+  const refreshBillingAccess = useCallback(async () => {
+    const generation = ++billingRefreshGeneration.current;
+    const uid = session?.user.id;
+    if (!billingBuildEnabled || !uid) { allowanceRef.current = null; return; }
+    try {
+      const state = await billingState(uid);
+      const access = state.enabled ? await verifiedAccess(uid) : null;
+      if (billingUserRef.current === uid && billingRefreshGeneration.current === generation) allowanceRef.current = {
+        enabled: state.enabled, grandfathered: state.grandfathered, proActive: !!access?.proActive,
+      };
+    } catch {
+      // Do not remove access to existing documents if billing is unavailable.
+      // Keep any last verified result for this session.
+    }
+  },[session?.user.id]);
+  useEffect(() => {
+    billingUserRef.current = session?.user.id ?? null;
+    allowanceRef.current = null;
+    void refreshBillingAccess();
+  },[session?.user.id, refreshBillingAccess]);
+  useEffect(() => {
+    if (!billingBuildEnabled || !session?.user.id) return;
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') void refreshBillingAccess();
+    });
+    return () => listener.remove();
+  }, [session?.user.id, refreshBillingAccess]);
+
+
 
   const loadWorkspace = useCallback(async (nextSession: Session | null) => {
     if (!supabase) return;
@@ -220,6 +257,10 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const saveTruck = useCallback(
     (values: Partial<Truck>, truckId?: string, places?: Jurisdiction[]) => {
+      if (!truckId && !canCreateUnit(allowanceRef.current, dataRef.current.trucks.filter(t => t.active).length)) {
+        toast('Active unit limit reached. Manage your plan in Settings.', 'error');
+        return undefined;
+      }
       const fullPlaces = places?.length ? withStates(places) : undefined;
       const withPlaces = fullPlaces ? { ...values, placeIds: fullPlaces.map((place) => place.id) } : values;
       const newTruck = truckId ? null : createTruck(dataRef.current.business.id, withPlaces);
@@ -487,6 +528,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       saveRecord,
       deleteRecord,
       userId: session?.user.id ?? null,
+      refreshBillingAccess,
       signOut,
       deleteAccount,
       ...scoped,
@@ -497,7 +539,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, updateServiceArea, removeTruck, markHave, justOnboarded],
+    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, updateServiceArea, removeTruck, markHave, justOnboarded, refreshBillingAccess],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
