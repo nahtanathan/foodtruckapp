@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { billingBuildEnabled, billingState, claimReferral, loadPlans, purchasePlan, redeemOffer, restorePlan, verifiedAccess, type BillingState, type Plan, type VerifiedAccess } from '../../lib/monetization/client';
+import { billingBuildEnabled, billingState, claimReferral, enrollReferrer, loadPlans, purchasePlan, redeemOffer, restorePlan, verifiedAccess, type BillingState, type Plan, type VerifiedAccess } from '../../lib/monetization/client';
 
 const PRIVACY = 'https://nahtanathan.github.io/foodtruckapp/privacy.html';
 const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -13,6 +13,7 @@ export function ProCard({userId}:{userId:string}) {
   const [access,setAccess] = useState<VerifiedAccess|null>(null);
   const [plans,setPlans] = useState<Plan[]>([]);
   const [code,setCode] = useState('');
+  const [accepted,setAccepted] = useState(false);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
   const refresh = useCallback(async () => {
@@ -43,12 +44,32 @@ export function ProCard({userId}:{userId:string}) {
     <Text style={s.meta}>Pro supports up to two active units. Free supports one. Saved documents, reminders, inspection packets and previously created units remain accessible.</Text>
     {busy ? <ActivityIndicator color={colors.info}/> : null}
     {access?.proActive ? <Text style={s.active}>Pro subscription active</Text> : null}
-    {state?.enabled && state.shareCode ? <>
-      <Text style={s.meta}>Your referral code: {state.shareCode}. Eligible referrals are reviewed after paid annual subscriptions settle.</Text>
-      <Pressable accessibilityRole="button" onPress={()=>void Share.share({
-        message: 'I use Food Truck Permit Tracker to organize permits. Download it here: https://apps.apple.com/us/app/food-truck-permit-tracker/id6768163301 and enter referral code ' + state.shareCode + ' before purchasing. I may receive a commission.'
-      }).catch(()=>setNotice('Could not open sharing.'))} style={s.button}><Text style={s.buttonText}>Share referral with a friend</Text></Pressable>
-    </>:null}
+    {state?.enabled && (state.referralEnrollmentEnabled || state.referralEnrolled || state.shareCode) ? <View style={s.referralBox}>
+      <Text style={s.referralTitle}>Refer a friend</Text>
+      <Text style={s.reward}>$15 per qualifying referral</Text>
+      <Text style={s.meta}>When an eligible new customer uses your code before their first paid annual subscription, you may earn $15 after payment settles and the referral is reviewed. No reward for downloads or reviews.</Text>
+      {state.shareCode ? <>
+        <View style={s.codeBox}><Text style={s.meta}>Your personal code</Text><Text selectable style={s.codeValue}>{state.shareCode}</Text></View>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={()=>void Share.share({
+          message: 'I use Food Truck Permit Tracker to organize permits. Download it here: https://apps.apple.com/us/app/food-truck-permit-tracker/id6768163301 and enter referral code ' + state.shareCode + ' before your first purchase. I may earn a commission if you buy an eligible annual plan.'
+        }).catch(()=>setNotice('Could not open sharing.'))} style={s.button}><Text style={s.buttonText}>Share with a friend</Text></Pressable>
+      </> : state.referralEnrolled ? <Text style={s.meta}>Your referral code is paused. Contact support for help.</Text> : <>
+        <Text style={s.meta}>Pilot terms: U.S. residents age 18+ only. One reward per new buyer whose first eligible paid annual subscription is at least $49.99 USD. No self-referrals, spam, fake accounts, compensated ratings or reviews, refunds or chargebacks. Tell friends you may earn a commission. Rewards depend on cleared proceeds, eligibility and any required identity/tax information. No automatic payment or guaranteed income; program may pause for new referrals.</Text>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{checked:accepted,disabled:busy}} disabled={busy} onPress={()=>setAccepted(v=>!v)} style={s.agree}>
+          <View style={[s.checkbox,accepted && s.checkboxChecked]}><Text style={s.checkText}>{accepted?'✓':''}</Text></View>
+          <Text style={[s.meta,{flex:1}]}>I am 18 or older, live in the U.S., and agree to the pilot referral terms.</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{disabled:busy||!accepted}} disabled={busy||!accepted} onPress={()=>void action(async()=>{setState(await enrollReferrer(userId,accepted));setAccepted(false);setNotice('Your referral code is ready.');})} style={[s.button,(busy||!accepted)&&{opacity:0.5}]}><Text style={s.buttonText}>Get my referral code</Text></Pressable>
+      </>}
+      {state.referralEnrolled || state.shareCode ? <>
+        <View style={s.stats}>
+          <View style={s.stat}><Text style={s.statAmount}>{state.referralClaimCount}</Text><Text style={s.statLabel}>Code uses</Text></View>
+          <View style={s.stat}><Text style={s.statAmount}>${(state.referralPendingCents/100).toFixed(2)}</Text><Text style={s.statLabel}>Under review</Text></View>
+          <View style={s.stat}><Text style={s.statAmount}>${(state.referralPaidCents/100).toFixed(2)}</Text><Text style={s.statLabel}>Paid</Text></View>
+        </View>
+        <Text style={s.meta}>Code uses are not sales. Pending amounts are not available for withdrawal; payments are reviewed manually.</Text>
+      </> : null}
+    </View>:null}
 
     {state?.enabled && !state.referralClaimed && !access?.proActive ? <View style={{gap:8}}>
       <Text style={s.meta}>Were you referred? Enter the code before your first purchase (optional). The referrer may receive a commission; it does not unlock paid features.</Text>
@@ -81,5 +102,18 @@ const s = StyleSheet.create({
   input:{borderColor:colors.border,borderWidth:1,borderRadius:14,padding:12,color:colors.textPrimary},
   button:{padding:15,backgroundColor:colors.primary,borderRadius:16,alignItems:'center'},
   buttonText:{color:colors.onPrimary,fontWeight:'700',fontSize:15},
+  referralBox:{borderColor:colors.border,borderWidth:1,backgroundColor:colors.surfaceAlt,borderRadius:18,padding:14,gap:12},
+  referralTitle:{color:colors.textPrimary,fontSize:17,fontWeight:'800'},
+  reward:{color:colors.info,fontSize:22,fontWeight:'800'},
+  codeBox:{padding:12,borderRadius:12,backgroundColor:colors.backgroundElevated,borderColor:colors.border,borderWidth:1,gap:4},
+  codeValue:{color:colors.textPrimary,fontSize:17,fontWeight:'800',letterSpacing:1},
+  stats:{flexDirection:'row',flexWrap:'wrap',gap:6},
+  stat:{flexGrow:1,flexBasis:78,padding:8,borderRadius:12,backgroundColor:colors.backgroundElevated},
+  statAmount:{color:colors.textPrimary,fontSize:15,fontWeight:'800'},
+  statLabel:{color:colors.textSecondary,fontSize:11},
+  agree:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:6},
+  checkbox:{height:26,width:26,borderWidth:1,borderColor:colors.border,borderRadius:7,alignItems:'center',justifyContent:'center',backgroundColor:colors.backgroundElevated},
+  checkboxChecked:{backgroundColor:colors.primary,borderColor:colors.primary},
+  checkText:{color:colors.onPrimary,fontWeight:'800'},
   link:{color:colors.info,fontWeight:'700',fontSize:14,paddingVertical:5},
 });

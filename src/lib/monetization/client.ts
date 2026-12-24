@@ -8,7 +8,13 @@ const PUBLIC_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
 export const billingBuildEnabled = Platform.OS === 'ios' &&
   process.env.EXPO_PUBLIC_PERMIT_BILLING_LIVE === 'true' && !!PUBLIC_KEY;
 
-export type BillingState = { enabled: boolean; grandfathered: boolean; referralClaimed: boolean; shareCode: string | null };
+export const REFERRAL_TERMS_VERSION = '2026-12-pilot-v1';
+export type BillingState = {
+  enabled: boolean; grandfathered: boolean; referralClaimed: boolean; shareCode: string | null;
+  referralEnrollmentEnabled: boolean; referralEnrolled: boolean; referralClaimCount: number;
+  referralPendingCents: number; referralPaidCents: number;
+};
+const nonnegativeInteger = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0;
 export type VerifiedAccess = { proActive: boolean; expiresAt: string | null };
 export type Plan = { kind: 'monthly' | 'annual'; price: string; package: PurchasesPackage };
 
@@ -22,7 +28,10 @@ export async function billingState(userId: string): Promise<BillingState> {
   const db = await assertIdentity(userId);
   const {data,error} = await db.rpc('permit_billing_state');
   if (error || !data || typeof data.enabled !== 'boolean') throw new Error('Billing is not ready yet.');
-  return {enabled:data.enabled,grandfathered:!!data.grandfathered,referralClaimed:!!data.referralClaimed,shareCode:typeof data.shareCode==='string' ? data.shareCode : null};
+  return {enabled:data.enabled,grandfathered:!!data.grandfathered,referralClaimed:!!data.referralClaimed,
+    shareCode:typeof data.shareCode==='string' ? data.shareCode : null,
+    referralEnrollmentEnabled:data.referralEnrollmentEnabled===true,referralEnrolled:data.referralEnrolled===true,
+    referralClaimCount:nonnegativeInteger(data.referralClaimCount),referralPendingCents:nonnegativeInteger(data.referralPendingCents),referralPaidCents:nonnegativeInteger(data.referralPaidCents)};
 }
 export async function verifiedAccess(userId: string): Promise<VerifiedAccess> {
   const db = await assertIdentity(userId);
@@ -36,6 +45,14 @@ export async function claimReferral(userId: string, code: string) {
   if (!/^[A-Z0-9_-]{4,32}$/.test(code.trim().toUpperCase())) throw new Error('Enter a valid referral code.');
   const {error} = await db.rpc('permit_claim_referral',{p_code:code.trim().toUpperCase()});
   if (error) throw new Error(error.message);
+  return billingState(userId);
+}
+
+export async function enrollReferrer(userId: string, accepted: boolean) {
+  const db=await assertIdentity(userId);
+  if (!accepted) throw new Error('Review and accept the referral terms first.');
+  const {error}=await db.rpc('permit_enroll_referrer',{p_terms_version:REFERRAL_TERMS_VERSION,p_agree:true});
+  if(error)throw new Error(error.message);
   return billingState(userId);
 }
 
