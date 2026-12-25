@@ -1,7 +1,7 @@
 import { Page, expect, test } from '@playwright/test';
 
 // React Navigation keeps earlier screens mounted but hidden, so always act on the visible copy.
-async function tap(page: Page, text: string, exact = false) {
+async function tap(page: Page, text: string | RegExp, exact = false) {
   const target = page.getByText(text, { exact }).filter({ visible: true }).last();
   await target.scrollIntoViewIfNeeded();
   const box = await target.boundingBox();
@@ -41,10 +41,14 @@ test('calendar opens on the current month with seven columns', async ({ page }) 
   expect(firstBox.x).toBeLessThanOrEqual(satBox.x + satBox.width);
 });
 
-test('mark a checklist item complete', async ({ page }) => {
+test('record possession only after real proof or a date', async ({ page }) => {
   await tap(page, 'Details', true);
   await tap(page, 'I have this');
-  await expect(page.getByText('Marked complete').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Confirm the permit you have').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Marked complete').filter({ visible: true })).toHaveCount(0);
+  await page.locator('input[type=date]').filter({visible:true}).last().fill(isoDaysFromNow(180));
+  await tap(page, 'Save expiration date', true);
+  await expect(page.getByText('Expiration date saved').filter({visible:true})).toBeVisible();
 });
 
 test('schedule an appointment', async ({ page }) => {
@@ -75,14 +79,14 @@ test('add a contact', async ({ page }) => {
 
 test('readiness packet lists requirements and can be sent', async ({ page }) => {
   await tap(page, 'Send packet', true);
-  await expect(page.getByText(/of \d+ items ready/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/checklist entries • \d+ linked documents/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Print / PDF').filter({ visible: true })).toBeVisible();
   // The printable page opens in a new window with the summary table.
   const popup = page.waitForEvent('popup');
   await tap(page, 'Print / PDF', true);
   const printable = await popup;
-  await expect(printable.getByText('Requirement', { exact: true })).toBeVisible();
-  await expect(printable.getByText(/items ready/)).toBeVisible();
+  await expect(printable.getByText('Unit / requirement', { exact: true })).toBeVisible();
+  await expect(printable.getByText(/previews included/)).toBeVisible();
 });
 
 test('show permits lists what is on file for a unit', async ({ page }) => {
@@ -106,7 +110,8 @@ test('inspection prep keeps checked items', async ({ page }) => {
 });
 
 test('upload screen opens from a checklist item', async ({ page }) => {
-  await tap(page, 'Upload proof', true);
+  await tap(page, /I have this|Add date or scan/);
+  await tap(page, 'Scan or upload permit', true);
   await expect(page.getByText('Upload Document').filter({ visible: true })).toBeVisible();
   await expect(page.getByLabel('Expiration date').filter({ visible: true })).toBeVisible();
 });

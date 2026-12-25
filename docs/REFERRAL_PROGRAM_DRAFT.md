@@ -1,0 +1,23 @@
+# Permit Tracker: Refer a Friend pilot
+
+**Draft for Nathan's review, not a live offer.** Public enrollment and billing remain disabled until the Apple purchase and refund flow, settlement reconciliation, disclosure and program terms are ready. No funds are sent automatically.
+
+## Offer
+
+- A U.S. adult 18+ who accepts the current terms can get one personal code in Settings → Permit Tracker Pro → Refer a friend. Approved launch partners, including George, can use their own code once their account is enrolled and terms are agreed.
+- The friend downloads the app normally and optionally enters the referral code before their first paid purchase. The code does not change the App Store price or unlock a subscription. Apple processes every subscription purchase.
+- One potential $15 USD reward for a new buyer's first qualifying paid annual subscription of $49.99 USD or more. The planned regular annual price is $59.99. No reward for monthly subscriptions, free accounts, downloads, free trials that do not convert, clicks, ratings, reviews, self-referrals, fraudulent accounts, refunds or chargebacks. No referral tiers or downline.
+- The payment is reviewed only after confirming an actual eligible transaction, attribution before purchase, receipt of Apple proceeds, applicable tax/identity requirements, sufficient positive net proceeds, and refund/chargeback status. No automatic cash-out. Do not promise a payout deadline before agreeing to the actual terms and settlement process.
+- The personal dashboard shows code uses (which are not sales), USD amounts under review (not withdrawable), and amounts actually marked paid by the operator. It exposes no referred customer's name, email, or purchase IDs.
+- A referrer must clearly disclose that they may earn a commission when sharing their code. Do not incentivize reviews, rank manipulation, downloads or bulk/unsolicited outreach. Review any actual promotion with Apple's App Review Guidelines and the FTC Endorsement Guides before enabling the program.
+- A code can be paused for misuse. New claims stop; existing ledger rows remain subject to review. No implied public offer until rollout and terms review. Require an appropriate secure method for payment/tax information outside the app; never put that information in referral codes or chat.
+
+## Deployment gates and reconciliation
+
+1. Complete Apple subscription product setup and RevenueCat sandbox and production credential checks. Apple Paid Apps Agreement, banking and tax form were independently observed as **Active** December 24; no changes made by the assistant.
+2. Run `monetization.sql` only in staging first; verify authenticated user identity, per-user ledger, purchase/renewal/refund and replay handling. Both `enabled` and `referral_enrollment_enabled` default to false. Native billing flag remains off; a server-side enrollment toggle is separate so subscriptions can launch without unrestricted enrollment if needed.
+3. Review final program terms and privacy disclosures, including any compensation and payment requirements; Apple reviewer should receive truthful description of how the program works. Do not submit unless the build actually includes the demonstrated functionality.
+4. When a real settlement arrives, reconcile verified Apple/RevenueCat transactions to the commission ledger, excluding sandbox, invalid claims, refunded/duplicate sales and insufficient net proceeds. Use the service-only `permit_approve_referral` function with the independently verified settlement reference and actual positive net cents, then `permit_mark_referral_paid` only after confirmed payout with a unique payout reference. Neither function sends money. Refund or late-attribution holds block approval/payment; delayed prior paid events cannot manufacture a qualifying new buyer; the ledger rejects new paid rows without both audit references. Mark paid **only after confirmed payout**, and never pay pending/needs-review/void entries. Any refund after payout is flagged for manual resolution. Do not pay automatically or release funds on webhook alone.
+5. User-level opt-in and private reward totals have isolated SQL regression coverage; native Share sheet, actual StoreKit purchase, referral attribution from a clean install, restore and refund handling still require device and sandbox tests.
+
+Sources: [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), [FTC Endorsement Guides](https://consumer.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking), and [RevenueCat pricing](https://www.revenuecat.com/pricing).

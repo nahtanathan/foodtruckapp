@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { ProCard } from '../../components/billing/ProCard';
 import { FeedbackBox } from '../../components/forms/FeedbackBox';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { Screen } from '../../components/ui/Screen';
@@ -9,16 +10,20 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { AppearancePref, colors, tint } from '../../constants/colors';
 import { loadAppearance, setAppearance } from '../../lib/appearance';
 import { useAppState } from '../../core/AppProvider';
+import { formatRenewalFee, summarizeRenewalBudget } from '../../lib/permitBudget';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { confirmAction } from '../../components/forms/FormFields';
 import { phoneRemindersSupported, requestReminderPermission } from '../../lib/notifications';
 
-const EMAIL_REMINDERS_LIVE = false;
+import { hasEmailReminderConsent } from '../../../supabase/functions/_shared/email-reminder-policy';
+
+const EMAIL_REMINDERS_LIVE = process.env.EXPO_PUBLIC_EMAIL_REMINDERS_LIVE === 'true';
 
 export function SettingsScreen() {
   const navigation = useNavigation<any>();
-  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError, updateBusiness, deleteAccount } = useAppState();
-  const remindersOn = data.business.emailRemindersEnabled !== false;
+  const { data, reopenOnboarding, isDemo, signOut, accountEmail, saveError, updateBusiness, deleteAccount, userId } = useAppState();
+  const budget = summarizeRenewalBudget(data.requirements, data.trucks);
+  const remindersOn = hasEmailReminderConsent(data.business.emailRemindersEnabled);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
@@ -53,6 +58,15 @@ export function SettingsScreen() {
       <SettingsLink label="Events" onPress={() => navigation.navigate('Events')} />
       <SettingsLink label="Inspection packet" onPress={() => navigation.navigate('Packet')} helper="Printable list of everything on file." />
 
+      {!isDemo && userId ? <ProCard key={userId} userId={userId}/> : null}
+
+      <SectionHeader title="Permit budget" caption="Next application and renewal fees across active units." />
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>{formatRenewalFee(budget.totalCents)} in entered estimates</Text>
+        <Text style={styles.meta}>{budget.known} of {budget.total} fees entered • {budget.unknown} unknown</Text>
+        <Text style={styles.meta}>Enter an agency-quoted amount in each requirement. This is not an annual total or a complete official cost estimate.</Text>
+      </View>
+
       <SectionHeader title="Appearance" caption="System follows your phone's light or dark setting." />
       <AppearancePicker />
 
@@ -63,8 +77,8 @@ export function SettingsScreen() {
       <View style={styles.card}>
         {phoneRemindersSupported ? (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={styles.value}>Phone notifications</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <Text style={[styles.value, { flex: 1, minWidth: 0 }]}>Phone notifications</Text>
               <Switch
                 onValueChange={async (value) => {
                   if (value && !(await requestReminderPermission())) {
@@ -82,20 +96,20 @@ export function SettingsScreen() {
             {notice ? <Text style={[styles.meta, { color: colors.warning }]}>{notice}</Text> : null}
           </>
         ) : null}
-        {/* Email reminders need a sending domain; flip EMAIL_REMINDERS_LIVE once one is set up. */}
-        {EMAIL_REMINDERS_LIVE ? (
+        {/* Sending stays off until both rollout gates are enabled. Existing opt-ins can always be revoked. */}
+        {(EMAIL_REMINDERS_LIVE || remindersOn) ? (
           <>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={styles.value}>Email reminders</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Text style={[styles.value, { flex: 1, minWidth: 0 }]}>Email reminders</Text>
           <Switch
-            onValueChange={(value) => updateBusiness({ emailRemindersEnabled: value })}
+            onValueChange={(value) => { if (!value || EMAIL_REMINDERS_LIVE) updateBusiness({ emailRemindersEnabled: value }); }}
             thumbColor="#FFFFFF"
             trackColor={{ false: colors.border, true: colors.success }}
             value={remindersOn}
           />
         </View>
         <Text style={styles.meta}>
-          {remindersOn ? `Sent to ${accountEmail ?? data.user.email} each morning something is coming due.` : 'Off. You can still see everything expiring on the Dashboard.'}
+          {remindersOn ? (EMAIL_REMINDERS_LIVE ? `Email reminders opted in for ${accountEmail ?? data.user.email}.` : 'You previously opted in. Email reminders are not available on this build; you can turn them off here.') : 'Off. You can still see everything expiring on the Dashboard.'}
         </Text>
           </>
         ) : phoneRemindersSupported ? null : (

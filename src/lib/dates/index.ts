@@ -72,3 +72,13 @@ export function getMonthGrid(anchor = new Date()) {
 
   return cells;
 }
+
+/** Calendar dates from the document, not guessed or rollover dates. Local noon avoids DST boundaries. */
+export function parseCalendarDate(value: string): string | null {
+  const text = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const [year, month, day] = text.split('-').map(Number);
+  const date = new Date(`${text}T12:00:00`);
+  return Number.isNaN(date.getTime()) || date.getFullYear() !== year ||
+    date.getMonth() + 1 !== month || date.getDate() !== day ? null : date.toISOString();
+}

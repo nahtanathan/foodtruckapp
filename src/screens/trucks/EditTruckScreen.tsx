@@ -26,7 +26,7 @@ export function EditTruckScreen() {
         onSave={(values, places) => {
           const newId = saveTruck(values, truck?.id, places);
           if (!truck && newId) navigation.replace('QuickStart', { truckId: newId });
-          else navigation.goBack();
+          else if (truck) navigation.goBack();
         }}
       />
     </Screen>

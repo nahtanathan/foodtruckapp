@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { unitIcon } from '../../components/forms/TruckForm';
@@ -17,6 +17,7 @@ import { buildPacket } from '../../lib/packet';
 import type { DocumentRecord } from '../../types/models';
 
 type Loaded = Preview | 'loading' | 'unavailable';
+const previewKey = (doc: DocumentRecord) => JSON.stringify([doc.id, doc.version, doc.filePath]);
 
 /** Everything on file for one unit, big and simple, for when an inspector or organizer asks to see it. */
 export function ShowPermitsScreen() {
@@ -45,20 +46,30 @@ export function ShowPermitsScreen() {
   const missing = packet.requirements.filter((requirement) => !packet.docFor(requirement.id));
 
   const [previews, setPreviews] = useState<Record<string, Loaded>>({});
+  const pending = useRef(new Map<string, Promise<Preview>>());
   const [viewing, setViewing] = useState<{ document: DocumentRecord; preview: Preview } | null>(null);
 
   useEffect(() => {
     let live = true;
     for (const { document } of onFile) {
-      if (previews[document.id] && previews[document.id] !== 'unavailable') continue;
-      setPreviews((current) => ({ ...current, [document.id]: 'loading' }));
-      getPreview(document)
-        .then((preview) => live && setPreviews((current) => ({ ...current, [document.id]: preview })))
-        .catch(() => live && setPreviews((current) => ({ ...current, [document.id]: 'unavailable' })));
+      const key = previewKey(document);
+      if (previews[key] && previews[key] !== 'loading' && previews[key] !== 'unavailable') continue;
+      setPreviews((current) => ({ ...current, [key]: 'loading' }));
+      let request = pending.current.get(key);
+      if (!request) {
+        request = getPreview(document);
+        pending.current.set(key, request);
+        void request.catch(() => {
+          if (pending.current.get(key) === request) pending.current.delete(key);
+        });
+      }
+      // A new truck selection subscribes to the existing request again even if
+      // the first effect was cleaned up. A late response cannot affect another version.
+      void request
+        .then((preview) => { if (live) setPreviews((current) => ({ ...current, [key]: preview })); })
+        .catch(() => { if (live) setPreviews((current) => ({ ...current, [key]: 'unavailable' })); });
     }
-    return () => {
-      live = false;
-    };
+    return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onFile]);
 
@@ -117,7 +128,7 @@ export function ShowPermitsScreen() {
       ) : null}
 
       {onFile.map(({ document }) => {
-        const loaded = previews[document.id];
+        const loaded = previews[previewKey(document)];
         const preview = loaded && typeof loaded === 'object' ? loaded : null;
         return (
           <Pressable

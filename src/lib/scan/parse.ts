@@ -10,6 +10,7 @@ export type ScanResult = {
   number?: string; // "Permit # 12345"
   truckId?: string;
   title?: string;
+  isApplicationForm?: boolean; // Heading looks like a request form, not issued proof.
 };
 
 const MONTHS: Record<string, number> = {
@@ -281,12 +282,21 @@ function shortenAgency(agency: string) {
   return agency.length <= 30 ? agency : undefined;
 }
 
+/** Be conservative with application headings; dates on forms are not issued permit dates. */
+export function detectApplicationForm(lines: string[]): boolean {
+  return lines.slice(0, 6).some(line =>
+    /^(?:application(?:\s+form)?\s*(?:for|to)\b|application(?:\s+form)?\s*$)/i.test(line) ||
+    /\b(?:permit|licen[cs]e|certificate|inspection|registration)\s+application(?:\s+form)?\s*[:.]?\s*$/i.test(line)
+  );
+}
+
 export function parseScan(lines: string[], trucks: ScanTruck[] = [], today = new Date()): ScanResult {
   const cleaned = lines.map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const text = cleaned.join('\n');
   const { issueDate, expirationDate } = pickDates(cleaned, today);
   const documentType = detectType(cleaned);
   const agency = detectAgency(cleaned);
+  if (detectApplicationForm(cleaned)) return { documentType: "Other", isApplicationForm: true, title: [agency ? shortenAgency(agency) : undefined, "Application form"].filter(Boolean).join(" "), agency };
   const result: ScanResult = {
     issueDate,
     expirationDate,

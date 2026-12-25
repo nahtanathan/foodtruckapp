@@ -1,7 +1,7 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
+import { DateField, addDaysText } from '../../components/forms/DateField';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -12,6 +12,7 @@ import { PickedFile, pickFile, takePhoto, uploadFile } from '../../lib/documents
 import { canReadDocuments, canScanWithCamera, readDocumentText, readScannedPages, scanWithCamera } from '../../lib/scan';
 import { parseScan } from '../../lib/scan/parse';
 import { needsCopy, sortByPriority } from '../../lib/compliance';
+import { parseCalendarDate } from '../../lib/dates';
 import { newId } from '../../lib/workspace/createWorkspace';
 import { DocumentType } from '../../types/models';
 
@@ -20,9 +21,7 @@ const pickableTypes = documentTypes.filter((type) => type !== 'PDF' && type !== 
 function parseDate(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
-  const date = new Date(`${trimmed}T12:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return parseCalendarDate(trimmed);
 }
 
 export function UploadDocumentScreen() {
@@ -47,14 +46,14 @@ export function UploadDocumentScreen() {
     replacing?.truckId ?? requirement?.truckId ?? (selectedTruckId !== 'all' ? selectedTruckId : undefined),
   );
   const renewalDays = requirement?.renewalIntervalDays;
-  const [issueDate, setIssueDate] = useState(todayText());
+  const [issueDate, setIssueDate] = useState('');
   const [expirationTouched, setExpirationTouched] = useState(false);
   const [expirationInput, setExpirationInput] = useState('');
   const autoExpiration = useMemo(
     () => (renewalDays && issueDate ? addDaysText(issueDate, renewalDays) : ''),
     [issueDate, renewalDays],
   );
-  const expirationDate = expirationTouched ? expirationInput : autoExpiration;
+  const expirationDate = expirationInput;
   const setExpirationDate = (value: string) => {
     setExpirationTouched(true);
     setExpirationInput(value);
@@ -63,6 +62,7 @@ export function UploadDocumentScreen() {
   const [linkedRequirementId, setLinkedRequirementId] = useState<string | undefined>(undefined);
   const [reading, setReading] = useState(false);
   const [scanNote, setScanNote] = useState<{ found: string[]; message: string } | null>(null);
+  const [applicationForm, setApplicationForm] = useState(false);
   const [fromScan, setFromScan] = useState<{ issue?: boolean; expiration?: boolean }>({});
   const proofOptions = useMemo(() => {
     if (requirement || replacing) return [];
@@ -74,6 +74,7 @@ export function UploadDocumentScreen() {
   const [file, setFile] = useState<PickedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedTitle, setSavedTitle] = useState<string | null>(null);
+  const [savedNeedsDate, setSavedNeedsDate] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const applyScan = (rows: string[] | null) => {
@@ -82,6 +83,20 @@ export function UploadDocumentScreen() {
       return;
     }
     const result = parseScan(rows, data.trucks.filter((truck) => truck.active));
+    setApplicationForm(result.isApplicationForm === true);
+    if (result.isApplicationForm) {
+      setLinkedRequirementId(undefined);
+      setFromScan({});
+      if (!requirement && !replacing) {
+        setDocumentType('Other');
+        if (titleIsGuess && result.title) setTitleValue(result.title);
+        setIssueDate('');
+        setExpirationTouched(true);
+        setExpirationInput('');
+      }
+      setScanNote({ found: [], message: 'This looks like an application form, not an issued permit or certificate. Save it separately under Other; it cannot complete or replace issued proof.' });
+      return;
+    }
     const found: string[] = [];
     const scanned: { issue?: boolean; expiration?: boolean } = {};
     if (result.expirationDate) {
@@ -136,6 +151,8 @@ export function UploadDocumentScreen() {
 
   const takeFile = async (picked: PickedFile, readRows: () => Promise<string[] | null>) => {
     setFile(picked);
+    setApplicationForm(false);
+    setLinkedRequirementId(undefined);
     if (titleIsGuess && !title) setTitleValue(picked.name.replace(/\.[^.]+$/, ''));
     if (!canReadDocuments) return;
     setReading(true);
@@ -165,8 +182,13 @@ export function UploadDocumentScreen() {
   };
 
   const save = async () => {
+    if (reading || busy) return;
     if (!file) {
       setError(Platform.OS === 'web' ? 'Choose a PDF or photo first.' : 'Take a photo or choose a file first.');
+      return;
+    }
+    if (applicationForm && (requirement || replacing)) {
+      setError('This appears to be an application form. Go back and upload it as a new document under Other instead of replacing or completing issued proof.');
       return;
     }
     if (!title.trim()) {
@@ -193,22 +215,24 @@ export function UploadDocumentScreen() {
         id,
         businessId: data.business.id,
         truckId,
-        requirementId: requirement?.id ?? replacing?.requirementId ?? linkedRequirementId,
+        requirementId: applicationForm ? undefined : requirement?.id ?? replacing?.requirementId ?? linkedRequirementId,
         eventId: replacing?.eventId,
         title: title.trim(),
-        documentType,
+        documentType: applicationForm ? 'Other' : documentType,
         fileUrl: path ? '' : file.uri,
         filePath: path,
         mimeType: file.mimeType,
         status: 'Valid',
-        issueDate: issue,
-        expirationDate: expiration,
+        issueDate: applicationForm ? undefined : issue,
+        expirationDate: applicationForm ? undefined : expiration,
         version: 1,
         isCurrent: true,
         uploadedBy: userId ?? 'preview_user',
         notes: notes.trim(),
         createdAt: new Date().toISOString(),
       });
+      const linked = data.requirements.find(item => item.id === (requirement?.id ?? replacing?.requirementId ?? linkedRequirementId));
+      setSavedNeedsDate(linked?.renewalIntervalDays && !expiration && !applicationForm ? linked.id : null);
       setSavedTitle(title.trim());
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'Upload failed. Try again.');
@@ -237,14 +261,16 @@ export function UploadDocumentScreen() {
       <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Saved" title="Upload Document" />}>
         <View style={[styles.scanCard, { borderColor: colors.success, flexDirection: 'column', alignItems: 'flex-start' }]}>
           <Text style={[styles.pickTitle, { textAlign: 'left' }]}>Saved {savedTitle}</Text>
+          {savedNeedsDate ? <Text style={styles.scanText}>Proof saved. Expiration is still needed; this item stays on your checklist.</Text> : null}
           <Text style={styles.scanText}>
             {next
               ? switchingTruck
                 ? `That's everything for ${data.trucks.find((truck) => truck.id === truckId)?.name ?? 'this truck'}. Next up is ${nextTruck?.name}: ${next.title}.`
                 : `Next most important${nextTruck && data.trucks.filter((truck) => truck.active).length > 1 ? ` for ${nextTruck.name}` : ''}: ${next.title}. Scan it now while you have your paperwork out?`
-              : "That's everything on your list. Nice work."}
+              : savedNeedsDate ? "Enter the expiration date when you have it." : "That's everything on your list. Nice work."}
           </Text>
         </View>
+        {savedNeedsDate ? <Pressable accessibilityRole="button" onPress={() => navigation.replace('RequirementDetail', {requirementId:savedNeedsDate, confirmPossession:true})} style={styles.saveButton}><Text style={styles.saveText}>Enter expiration date</Text></Pressable> : null}
         {next ? (
           <Pressable
             accessibilityRole="button"
@@ -283,6 +309,7 @@ export function UploadDocumentScreen() {
       {Platform.OS !== 'web' ? (
         <Pressable
           accessibilityRole="button"
+          disabled={reading || busy}
           onPress={() => choose(canScanWithCamera ? 'scan' : 'camera')}
           style={[styles.pickButton, { borderStyle: 'solid', backgroundColor: colors.primary }]}
         >
@@ -292,7 +319,7 @@ export function UploadDocumentScreen() {
           </Text>
         </Pressable>
       ) : null}
-      <Pressable onPress={() => choose('file')} style={styles.pickButton}>
+      <Pressable disabled={reading || busy} onPress={() => choose('file')} style={styles.pickButton}>
         <Text style={styles.pickTitle}>{file ? file.name : Platform.OS === 'web' ? 'Choose a PDF or photo' : 'Or choose a file'}</Text>
         <Text style={styles.pickMeta}>
           {file ? `${Math.max(1, Math.round(file.size / 1024))} KB • tap to change` : 'Permits, certificates, inspection reports, COIs'}
@@ -314,8 +341,8 @@ export function UploadDocumentScreen() {
 
       <Text style={styles.label}>Type</Text>
       <View style={styles.chips}>
-        {pickableTypes.map((type) => (
-          <FilterChip key={type} active={documentType === type} label={type} onPress={() => setDocumentType(type)} />
+        {(applicationForm ? ['Other'] as const : pickableTypes).map((type) => (
+          <FilterChip key={type} active={(applicationForm ? 'Other' : documentType) === type} label={type} onPress={() => setDocumentType(type)} />
         ))}
       </View>
 
@@ -327,6 +354,7 @@ export function UploadDocumentScreen() {
         ))}
       </View>
 
+      {!applicationForm ? <>
       <DateField
         hint={fromScan.issue ? 'From the document. Check it matches.' : undefined}
         label="Issue date"
@@ -341,7 +369,7 @@ export function UploadDocumentScreen() {
           fromScan.expiration
             ? 'From the document. We use it for reminders, so check it matches.'
             : !expirationTouched && autoExpiration
-            ? `Filled in from the usual ${renewalDays === 182 ? '6-month' : '1-year'} cycle. Change it if your document says otherwise.`
+            ? `Typical renewal estimate: ${autoExpiration}. Confirm the real date printed on your permit before entering it.`
             : 'The date printed on the document. We use it for reminders.'
         }
         label="Expiration date"
@@ -351,7 +379,8 @@ export function UploadDocumentScreen() {
         }}
         value={expirationDate}
       />
-      {proofOptions.length ? (
+      </> : null}
+      {!applicationForm && proofOptions.length ? (
         <>
           <Text style={styles.label}>Counts as proof for</Text>
           <View style={styles.chips}>
@@ -371,8 +400,8 @@ export function UploadDocumentScreen() {
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Pressable disabled={busy} onPress={save} style={[styles.saveButton, busy && { opacity: 0.6 }]}>
-        {busy ? <ActivityIndicator color={colors.textPrimary} /> : <Text style={styles.saveText}>Upload</Text>}
+      <Pressable disabled={busy || reading || (applicationForm && !!(requirement || replacing))} onPress={save} style={[styles.saveButton, (busy || reading || (applicationForm && !!(requirement || replacing))) && { opacity: 0.6 }]}>
+        {busy ? <ActivityIndicator color={colors.textPrimary} /> : <Text style={styles.saveText}>{applicationForm ? (requirement || replacing ? "Upload separately as Other" : "Save application separately") : "Upload"}</Text>}
       </Pressable>
     </Screen>
   );

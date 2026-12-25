@@ -73,7 +73,7 @@ export type Business = {
   planTier: PlanTier;
   quietHours: string;
   notificationsEnabled: boolean;
-  /** Daily reminder emails for upcoming expirations. Treated as on when missing. */
+  /** Daily reminder emails for upcoming expirations. Explicit true is required. */
   emailRemindersEnabled?: boolean;
 };
 
@@ -173,6 +173,8 @@ export type Requirement = {
   sourceUrl?: string;
   requiredDocumentType?: DocumentType;
   lastVerifiedAt?: string;
+  /** Operator's estimated fee for the next renewal/application, in USD cents. Unknown when unset. */
+  estimatedRenewalFeeCents?: number;
   /** How often this renews, when the cycle is standard. Used to fill in expiration dates automatically. */
   renewalIntervalDays?: number;
   /** Which shared rule this came from ("ruleId@placeId"), so rule updates can flow into the checklist. */

@@ -37,13 +37,19 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    flexWrap: 'wrap',
   },
   label: {
+    flexShrink: 1,
     color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
   value: {
+    flexShrink: 0,
+    fontVariant: ['tabular-nums'],
     color: colors.success,
     fontSize: 16,
     fontWeight: '700',

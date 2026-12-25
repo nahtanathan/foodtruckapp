@@ -1,12 +1,15 @@
 import { Session } from '@supabase/supabase-js';
+import { AppState } from 'react-native';
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mockData } from '../data/mockData';
-import { calculateComplianceScore } from '../lib/compliance';
+import { calculateComplianceScore, possessionPatch, statusForExpiry } from '../lib/compliance';
 import { useToast } from '../components/ui/Toast';
 import { deleteAllFiles } from '../lib/documents/storage';
 import { clearOfflineCopies } from '../lib/documents/offline';
 import { cancelAllPhoneReminders, requestReminderPermission, syncPhoneReminders } from '../lib/notifications';
 import { supabase } from '../lib/supabase/client';
+import { billingBuildEnabled, billingState, verifiedAccess } from '../lib/monetization/client';
+import { canCreateUnit, type UnitAllowance } from '../lib/monetization/policy';
 import { createTruck, createWorkspace, mergePlaces, OnboardingInput } from '../lib/workspace/createWorkspace';
 import { syncRequirements, SyncChange } from '../lib/rules/engine';
 import { withStates } from '../lib/rules/places';
@@ -58,6 +61,7 @@ type AppContextValue = {
   deleteRecord: (key: RecordKey, id: string) => void;
   removeDocument: (documentId: string) => void;
   userId: string | null;
+  refreshBillingAccess: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<string | null>;
   scopedRequirements: Requirement[];
@@ -92,6 +96,39 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [justOnboarded, setJustOnboarded] = useState(false);
   const dataRef = useRef<AppSeed>(data);
   const toast = useToast();
+
+  const allowanceRef = useRef<UnitAllowance>(null);
+  const billingUserRef = useRef<string | null>(null);
+  const billingRefreshGeneration = useRef(0);
+  const refreshBillingAccess = useCallback(async () => {
+    const generation = ++billingRefreshGeneration.current;
+    const uid = session?.user.id;
+    if (!billingBuildEnabled || !uid) { allowanceRef.current = null; return; }
+    try {
+      const state = await billingState(uid);
+      const access = state.enabled ? await verifiedAccess(uid) : null;
+      if (billingUserRef.current === uid && billingRefreshGeneration.current === generation) allowanceRef.current = {
+        enabled: state.enabled, grandfathered: state.grandfathered, proActive: !!access?.proActive,
+      };
+    } catch {
+      // Do not remove access to existing documents if billing is unavailable.
+      // Keep any last verified result for this session.
+    }
+  },[session?.user.id]);
+  useEffect(() => {
+    billingUserRef.current = session?.user.id ?? null;
+    allowanceRef.current = null;
+    void refreshBillingAccess();
+  },[session?.user.id, refreshBillingAccess]);
+  useEffect(() => {
+    if (!billingBuildEnabled || !session?.user.id) return;
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') void refreshBillingAccess();
+    });
+    return () => listener.remove();
+  }, [session?.user.id, refreshBillingAccess]);
+
+
 
   const loadWorkspace = useCallback(async (nextSession: Session | null) => {
     if (!supabase) return;
@@ -162,39 +199,54 @@ export function AppProvider({ children }: PropsWithChildren) {
     [persist],
   );
 
-  // Once per session: pull the latest permit rules and fold any changes into the checklist.
-  const rulesSynced = useRef(false);
+  // Refresh the shared rule catalog when the app opens or returns to the
+  // foreground. No app-store build is required to add a researched city.
   useEffect(() => {
-    if (status !== 'ready' || isDemo || rulesSynced.current) return;
-    rulesSynced.current = true;
-    void loadRules().then((rules) => {
-      const { requirements, changes } = syncRequirements(dataRef.current, rules);
-      if (!changes.length) return;
-      const now = new Date().toISOString();
-      const describe = (change: SyncChange) =>
-        change.kind === 'added' ? `New: ${change.title}` : change.kind === 'updated' ? `Updated: ${change.title}` : `No longer needed: ${change.title}`;
-      update((current) => ({
-        ...current,
-        requirements,
-        notifications: [
-          ...changes.map((change, index) => ({
-            id: `note_${Date.now().toString(36)}${index}`,
-            businessId: current.business.id,
-            userId: current.user.id,
-            title: 'Permit rules updated',
-            body: describe(change),
-            notificationType: 'rule update' as const,
-            scheduledFor: now,
-            sentAt: now,
-            status: 'sent' as const,
-            createdAt: now,
-          })),
-          ...current.notifications,
-        ].slice(0, 100),
-      }));
-      toast(changes.length === 1 ? describe(changes[0]!) : `Permit rules updated: ${changes.length} changes in your checklist`, 'info');
+    const owner = session?.user.id;
+    if (status !== 'ready' || isDemo || !owner) return;
+    let disposed = false;
+    let running = false;
+    let lastAttempt = 0;
+    const refresh = async () => {
+      if (disposed || running || Date.now() - lastAttempt < 5 * 60_000) return;
+      running = true;
+      lastAttempt = Date.now();
+      try {
+        const rules = await loadRules();
+        if (disposed || dataRef.current.user.id !== owner) return;
+        const { requirements, changes } = syncRequirements(dataRef.current, rules);
+        if (!changes.length) return;
+        const now = new Date().toISOString();
+        const describe = (change: SyncChange) =>
+          change.kind === 'added' ? `New: ${change.title}` : change.kind === 'updated' ? `Updated: ${change.title}` : `No longer needed: ${change.title}`;
+        update((current) => ({
+          ...current,
+          requirements,
+          notifications: [
+            ...changes.map((change, index) => ({
+              id: `note_${Date.now().toString(36)}${index}`,
+              businessId: current.business.id,
+              userId: current.user.id,
+              title: 'Permit rules updated',
+              body: describe(change),
+              notificationType: 'rule update' as const,
+              scheduledFor: now,
+              sentAt: now,
+              status: 'sent' as const,
+              createdAt: now,
+            })),
+            ...current.notifications,
+          ].slice(0, 100),
+        }));
+        toast(changes.length === 1 ? describe(changes[0]!) : `Permit rules updated: ${changes.length} changes in your checklist`, 'info');
+      } finally { running = false; }
+    };
+    void refresh();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh();
     });
-  }, [isDemo, status, toast, update]);
+    return () => { disposed = true; listener.remove(); };
+  }, [isDemo, status, session?.user.id, toast, update]);
 
   const finishOnboarding = useCallback(
     async (input: Omit<OnboardingInput, 'userId' | 'email'>) => {
@@ -220,6 +272,10 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const saveTruck = useCallback(
     (values: Partial<Truck>, truckId?: string, places?: Jurisdiction[]) => {
+      if (!truckId && !canCreateUnit(allowanceRef.current, dataRef.current.trucks.filter(t => t.active).length)) {
+        toast('Active unit limit reached. Manage your plan in Settings.', 'error');
+        return undefined;
+      }
       const fullPlaces = places?.length ? withStates(places) : undefined;
       const withPlaces = fullPlaces ? { ...values, placeIds: fullPlaces.map((place) => place.id) } : values;
       const newTruck = truckId ? null : createTruck(dataRef.current.business.id, withPlaces);
@@ -304,12 +360,12 @@ export function AppProvider({ children }: PropsWithChildren) {
     (requirementIds: string[]) => {
       if (!requirementIds.length) return;
       const now = new Date().toISOString();
-      toast(requirementIds.length === 1 ? 'Marked as done' : `${requirementIds.length} items marked as done`);
+      toast('Saved what you have. Items needing proof or dates stay on your checklist.');
       update((current) => ({
         ...current,
         requirements: current.requirements.map((requirement) =>
           requirementIds.includes(requirement.id)
-            ? { ...requirement, status: 'Complete', lastCompletedDate: now, updatedAt: now }
+            ? { ...requirement, ...possessionPatch(requirement, now), updatedAt: now }
             : requirement,
         ),
       }));
@@ -337,14 +393,12 @@ export function AppProvider({ children }: PropsWithChildren) {
         const requirements = document.requirementId
           ? current.requirements.map((requirement) => {
               if (requirement.id !== document.requirementId) return requirement;
-              const expiration = document.expirationDate ?? requirement.expirationDate;
-              const daysLeft = expiration ? (new Date(expiration).getTime() - Date.now()) / 86400000 : null;
+              const expiration = document.expirationDate;
               return {
                 ...requirement,
                 expirationDate: expiration,
-                lastCompletedDate: document.issueDate ?? new Date().toISOString(),
-                status:
-                  daysLeft === null ? 'Complete' : daysLeft < 0 ? 'Expired' : daysLeft <= 30 ? 'Expiring Soon' : 'Valid',
+                lastCompletedDate: document.issueDate ?? requirement.lastCompletedDate,
+                status: statusForExpiry(expiration, !!requirement.renewalIntervalDays),
                 updatedAt: new Date().toISOString(),
               } as Requirement;
             })
@@ -487,6 +541,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       saveRecord,
       deleteRecord,
       userId: session?.user.id ?? null,
+      refreshBillingAccess,
       signOut,
       deleteAccount,
       ...scoped,
@@ -497,7 +552,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           data.inspectionResults.filter((result) => result.truckId === truckId),
         ),
     }),
-    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, updateServiceArea, removeTruck, markHave, justOnboarded],
+    [deleteAccount, updateBusiness, addDocument, removeDocument, saveRecord, deleteRecord, data, finishOnboarding, isDemo, saveError, saveTruck, scoped, selectedTruck, selectedTruckId, session, signOut, status, updateRequirement, updateServiceArea, removeTruck, markHave, justOnboarded, refreshBillingAccess],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

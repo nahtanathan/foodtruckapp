@@ -1,13 +1,7 @@
-import { Image, StyleSheet } from 'react-native';
-import { usePalette } from '../../constants/colors';
+import { StyleSheet, View } from 'react-native';
+import { colors } from '../../constants/colors';
 
-const sources = {
-  light: require('../../../assets/backdrop-light.jpg'),
-  dark: require('../../../assets/backdrop-dark.jpg'),
-};
-
-/** The soft color-wash behind every screen; the glass cards sit on top of it. */
+/** A quiet canvas; text, urgent states and actions carry the visual hierarchy. */
 export function Backdrop() {
-  const { scheme } = usePalette();
-  return <Image resizeMode="cover" source={sources[scheme]} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />;
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />;
 }

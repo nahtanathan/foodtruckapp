@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Permit Tracker Cobalt food truck</title>
+  <desc>A forward-moving food truck, open serving hatch and distinctive ribbon-shaped serving awning.</desc>
+  <defs>
+    <mask id="cutouts">
+      <rect width="1024" height="1024" fill="white"/>
+      <path fill="black" d="M751 360H789Q820 360 831 384L867 475Q874 493 855 493H719Q702 493 706 475L730 379Q735 360 751 360Z"/>
+      <circle cx="288" cy="676" r="57" fill="black"/>
+      <circle cx="756" cy="676" r="57" fill="black"/>
+    </mask>
+  </defs>
+  <g mask="url(#cutouts)">
+    <!-- Canopy, front cab, lower body and two wheel arches form one visual mass. -->
+    <path fill="#FFFCF5" d="M173 342Q185 278 254 278H701Q798 278 838 350L897 494Q946 544 946 618Q946 696 886 699H816Q803 763 756 763Q696 763 679 699H365Q350 763 288 763Q225 763 210 699H85Q92 635 143 592Q191 550 262 550H474Q543 550 569 488L630 342Z"/>
+    <!-- Narrow rear support, left open to distinguish a mobile kitchen from a delivery van. -->
+    <path fill="#FFFCF5" d="M166 418H211L169 580L121 607Z"/>
+    <circle cx="288" cy="676" r="84" fill="#FFFCF5"/>
+    <circle cx="756" cy="676" r="84" fill="#FFFCF5"/>
+    <!-- The sky-blue signature stroke makes the service hatch and forward motion memorable. -->
+    <path fill="#ACD5FF" d="M630 342Q667 342 670 366Q674 381 665 401L612 536Q582 600 503 600H252Q146 600 85 699Q93 618 152 575Q199 550 262 550H474Q543 550 569 488Z"/>
+    <!-- One broad upward-opening service window awning. -->
+    <path fill="#FFFCF5" d="M165 356H604L514 411Q502 419 480 419H54Z"/>
+  </g>
+</svg>

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../components/ui/Screen';
 import { colors, tint } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { sortByPriority } from '../../lib/compliance';
+import { sortByPriority, requiresProofOrDate } from '../../lib/compliance';
 
 /** Right after setup: tick off everything you already have in one go instead of one item at a time. */
 export function QuickStartScreen() {
@@ -47,7 +47,7 @@ export function QuickStartScreen() {
       <View style={{ gap: 8 }}>
         <Text style={styles.title}>{forTruck ? `What does ${forTruck.name} already have?` : 'What do you already have?'}</Text>
         <Text style={styles.subtitle}>
-          Tap everything that's already done. We'll walk you through the rest, most important first.
+          Select what you already have. Permits needing proof or dates stay on your checklist until you add them.
         </Text>
       </View>
 
@@ -66,6 +66,7 @@ export function QuickStartScreen() {
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.rowTitle}>{item.title}</Text>
               {truck && !forTruckId ? <Text style={styles.rowMeta}>{truck}</Text> : null}
+              {on && requiresProofOrDate(item) ? <Text style={styles.rowMeta}>Add proof or expiration date next</Text> : null}
             </View>
           </Pressable>
         );
@@ -76,7 +77,7 @@ export function QuickStartScreen() {
           {have.length ? `Done, I have ${have.length} of ${items.length}` : "I'm starting from scratch"}
         </Text>
       </Pressable>
-      <Text style={styles.hint}>You can scan your documents next so we can remind you before anything expires.</Text>
+      <Text style={styles.hint}>Next, scan your permits or enter the real expiration dates so your reminders are accurate.</Text>
     </Screen>
   );
 }

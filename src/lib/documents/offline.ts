@@ -89,18 +89,60 @@ export async function saveCopiesForOffline(documents: DocumentRecord[]) {
   }
 }
 
-/** The picture as base64 for putting inside a PDF packet (phones only). */
-export async function previewAsDataUri(document: DocumentRecord): Promise<string | null> {
+/** Embed bytes, not a potentially expiring signed image link, into a printed packet. */
+async function imageAsDataUri(uri: string, mimeType: string): Promise<string | null> {
+  if (uri.startsWith('data:image/')) return uri;
+  if (Platform.OS === 'web') {
+    const response = await fetch(uri);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/')) return null;
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onerror = () => resolve(null);
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.readAsDataURL(blob);
+    });
+  }
+  if (!uri.startsWith('file:')) return null;
+  const bytes = await fs().readAsStringAsync(uri, { encoding: 'base64' });
+  return `data:${mimeType};base64,${bytes}`;
+}
+
+export type PacketPreviews = { pages: Array<{number:number;src:string}>; totalPages: number | null; isPdf: boolean };
+
+/** Render all PDF pages up to a documented cap. Missing pages remain visible to the packet recipient. */
+export async function packetPreviews(document: DocumentRecord): Promise<PacketPreviews> {
+  const isPdf = isPdfDoc(document);
+  const pages: PacketPreviews['pages'] = [];
   try {
     const preview = await getPreview(document);
-    if (!preview.imageUri) return null;
-    if (Platform.OS === 'web' || !preview.imageUri.startsWith('file:')) return preview.imageUri;
-    const base64 = await fs().readAsStringAsync(preview.imageUri, { encoding: 'base64' });
-    const type = preview.isPdf || document.mimeType === 'image/jpeg' ? 'image/jpeg' : document.mimeType || 'image/jpeg';
-    return `data:${type};base64,${base64}`;
+    if (!isPdf || !preview.isPdf) {
+      const src = preview.imageUri ? await imageAsDataUri(preview.imageUri, document.mimeType === 'application/pdf' ? 'image/jpeg' : document.mimeType || 'image/jpeg') : null;
+      if (src) pages.push({number:1,src});
+      return {pages,totalPages:1,isPdf:false};
+    }
+    if (Platform.OS === 'web' || !renderer || !preview.fileUri) return {pages,totalPages:null,isPdf:true};
+    // Determine the current PDF page count from the original, not a stale preview.
+    const paths = names(document);
+    const count = await renderer.renderPdfPage(preview.fileUri,0,1500,paths.picture);
+    for (let index=0;index<Math.min(count,15);index++) {
+      try {
+        const uri = index===0 ? paths.picture : `${paths.picture}.page-${index+1}.jpg`;
+        if (index>0) await renderer.renderPdfPage(preview.fileUri,index,1500,uri);
+        const src = await imageAsDataUri(uri,'image/jpeg');
+        if (src) pages.push({number:index+1,src});
+      } catch { /* row reports incomplete preview rather than silently claiming success */ }
+    }
+    return {pages,totalPages:count,isPdf:true};
   } catch {
-    return null;
+    return {pages,totalPages:isPdf?null:1,isPdf};
   }
+}
+
+/** Backwards-compatible first image, where needed. */
+export async function previewAsDataUri(document: DocumentRecord): Promise<string | null> {
+  return (await packetPreviews(document)).pages[0]?.src ?? null;
 }
 
 /** Removes the saved copies (on sign-out and account deletion). */

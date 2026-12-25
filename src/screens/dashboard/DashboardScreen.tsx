@@ -1,4 +1,4 @@
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ActionCard } from '../../components/cards/ActionCard';
 import { ComplianceScoreCard } from '../../components/cards/ComplianceScoreCard';
@@ -9,13 +9,13 @@ import { SectionHeader } from '../../components/ui/SectionHeader';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
 import {
+  buildDashboardQueue,
   calculateComplianceScore,
   getHighestRiskTruck,
-  getMissingItems,
-  getOverdueItems,
-  getUpcomingItems,
+  getRequirementStatus,
   needsExpirationDate,
-  sortByPriority,
+  requiresProofOrDate,
+  getUpcomingItems,
 } from '../../lib/compliance';
 import { formatDate } from '../../lib/dates';
 
@@ -34,31 +34,33 @@ export function DashboardScreen() {
   } = useAppState();
 
   const breakdown = calculateComplianceScore(scopedRequirements, scopedDocuments, scopedInspectionResults);
-  const expiringSoon = getUpcomingItems(scopedRequirements.filter((item) => item.expirationDate), 30).slice(0, 3);
-  const overdueItems = getOverdueItems(scopedRequirements).slice(0, 3);
+  const queue = buildDashboardQueue(scopedRequirements);
+  const expiringSoon = queue.dueSoon.slice(0, 3);
+  const overdueItems = queue.urgent.slice(0, 3);
   const upcomingAppointments = getUpcomingItems(scopedAppointments, 14).slice(0, 3);
   const highestRisk = getHighestRiskTruck(data.trucks, data.requirements, data.documents, data.inspectionResults);
 
   // Most urgent first: expired/overdue, then expiring soon, then missing paperwork (what stops you operating first),
   // then things marked done that still need a date so we can remind you.
-  const missingByPriority = sortByPriority(getMissingItems(scopedRequirements));
-  const undated = sortByPriority(scopedRequirements.filter(needsExpirationDate));
-  const nextAction = [...overdueItems, ...expiringSoon, ...missingByPriority, ...undated][0];
-  const upNext = missingByPriority.filter((item) => item !== nextAction).slice(0, 3);
+  const nextAction = queue.ordered[0];
+  const upNext = queue.missing.filter((item) => item !== nextAction).slice(0, 3);
   const activeTrucks = data.trucks.filter((truck) => truck.active);
-  const nextIsUndated = !!nextAction && undated.includes(nextAction);
+  const nextIsUndated = !!nextAction && needsExpirationDate(nextAction);
+  const canMarkHave = !!nextAction && queue.missing.includes(nextAction) && getRequirementStatus(nextAction) !== 'Needs Review' && !nextAction.requiredDocumentType;
   const nextActionReason = nextAction
     ? overdueItems.includes(nextAction)
-      ? 'This has expired. Renew it and upload the new copy.'
+      ? getRequirementStatus(nextAction) === 'Expired'
+        ? 'This has expired. Renew it and upload the new copy.'
+        : 'Review this outstanding item and confirm the next step with its issuing agency.'
       : expiringSoon.includes(nextAction)
-        ? `Due ${formatDate(nextAction.dueDate ?? nextAction.expirationDate)}. Get it handled now.`
+        ? (nextAction.dueDate || nextAction.expirationDate ? `Due ${formatDate(nextAction.expirationDate ?? nextAction.dueDate)}. Get it handled now.` : 'Review the renewal date and next steps.')
         : nextIsUndated
-          ? "You have this, but we don't know when it expires. Scan it and we'll remind you before it runs out."
+          ? "We don't know when this expires. Scan it or enter the actual expiration date so we can remind you."
           : nextAction.requiredDocumentType
             ? `Have it? Scan it and we'll fill in the dates. Don't have it yet? Tap Details to see who to call.`
-            : "Tap I have this if it's already done, or Details to see who to contact."
+            : canMarkHave ? "Tap I have this if it's already done, or Details to see who to contact." : "Open Details to review and update this item."
     : '';
-  const remaining = getMissingItems(scopedRequirements).length + overdueItems.length;
+  const remaining = queue.total;
 
   return (
     <Screen>
@@ -66,11 +68,20 @@ export function DashboardScreen() {
         <Text style={styles.eyebrow}>{data.business.name}</Text>
         <Text style={styles.title}>Dashboard</Text>
         <Text style={styles.subtitle}>
-          {remaining
-            ? `${remaining} item${remaining === 1 ? ' still needs' : 's still need'} attention. Start with the one below.`
-            : "You're all caught up. We'll flag anything before it expires."}
+          {!activeTrucks.length
+            ? 'Start by adding the unit you operate.'
+            : remaining
+            ? `${remaining} checklist action${remaining === 1 ? '' : 's'} remain${remaining === 1 ? 's' : ''}. Start with the priority below.`
+            : "No urgent checklist actions right now. Review your checklist for pending items."}
         </Text>
       </View>
+
+      {activeTrucks.length > 0 ? (
+        <View style={styles.actionGrid}>
+          <ActionCard prominent icon="id-card-outline" label="Show permits" onPress={() => navigation.navigate('ShowPermits')} />
+          <ActionCard icon="scan-outline" label="Scan a document" onPress={() => navigation.navigate('UploadDocument')} />
+        </View>
+      ) : null}
 
       {!activeTrucks.length ? (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditTruck', {})} style={styles.card}>
@@ -89,14 +100,14 @@ export function DashboardScreen() {
           ) : null}
           <Text style={styles.cardBody}>{nextActionReason}</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-            {nextAction.requiredDocumentType || overdueItems.includes(nextAction) ? (
+            {requiresProofOrDate(nextAction) ? (
               <Pressable
-                onPress={() => navigation.navigate('UploadDocument', { requirementId: nextAction.id })}
+                onPress={() => navigation.navigate('RequirementDetail', { requirementId: nextAction.id, confirmPossession: true })}
                 style={styles.ctaPrimary}
               >
-                <Text style={styles.ctaPrimaryText}>{nextIsUndated ? 'Scan it' : 'Upload proof'}</Text>
+                <Text style={styles.ctaPrimaryText}>{nextIsUndated ? 'Add date or scan' : 'I have this'}</Text>
               </Pressable>
-            ) : (
+            ) : canMarkHave ? (
               <Pressable
                 onPress={() =>
                   updateRequirement(nextAction.id, { status: 'Complete', lastCompletedDate: new Date().toISOString() })
@@ -105,7 +116,7 @@ export function DashboardScreen() {
               >
                 <Text style={styles.ctaPrimaryText}>I have this</Text>
               </Pressable>
-            )}
+            ) : null}
             <Pressable
               onPress={() => navigation.navigate('RequirementDetail', { requirementId: nextAction.id })}
               style={styles.ctaSecondary}
@@ -116,15 +127,13 @@ export function DashboardScreen() {
         </View>
       ) : null}
 
-      <ComplianceScoreCard
-        breakdown={breakdown}
-        subtitle={selectedTruck ? selectedTruck.name : 'Whole business'}
-      />
+      {scopedRequirements.some((item) => getRequirementStatus(item) !== 'Not Applicable') ? (
+        <ComplianceScoreCard breakdown={breakdown} subtitle={selectedTruck ? selectedTruck.name : 'Whole business'} />
+      ) : null}
 
+      <SectionHeader title="Quick actions" />
       <View style={styles.actionGrid}>
-        <ActionCard icon="cloud-upload-outline" label="Scan a document" onPress={() => navigation.navigate('UploadDocument')} />
         <ActionCard icon="calendar-outline" label="Book an inspection" onPress={() => navigation.navigate('EditAppointment')} />
-        <ActionCard icon="id-card-outline" label="Show permits" onPress={() => navigation.navigate('ShowPermits')} />
         <ActionCard icon="checkbox-outline" label="Inspection prep" onPress={() => navigation.navigate('InspectionPrep')} />
         <ActionCard icon="share-outline" label="Send packet" onPress={() => navigation.navigate('Packet')} />
         <ActionCard icon="flag-outline" label="Plan an event" onPress={() => navigation.navigate('EditEvent')} />
@@ -141,7 +150,7 @@ export function DashboardScreen() {
         </Pressable>
       ) : null}
 
-      {overdueItems.length ? <SectionHeader title="Expired" caption="Renew these first." /> : null}
+      {overdueItems.length ? <SectionHeader title="Urgent attention" caption="Review expired or unresolved items first." /> : null}
       {overdueItems.map((requirement) => (
         <RequirementRow
           key={requirement.id}
@@ -151,7 +160,7 @@ export function DashboardScreen() {
         />
       ))}
 
-      {expiringSoon.length ? <SectionHeader title="Expiring in the next 30 days" /> : null}
+      {expiringSoon.length ? <SectionHeader title="Due in the next 30 days" /> : null}
       {expiringSoon.map((requirement) => (
         <RequirementRow
           key={requirement.id}
@@ -205,7 +214,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '800',
   },
   subtitle: {
@@ -233,7 +242,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 24,
+    borderRadius: 20,
     padding: 18,
     gap: 10,
   },

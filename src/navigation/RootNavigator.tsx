@@ -1,11 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useEffect, useMemo } from 'react';
 import { saveCopiesForOffline } from '../lib/documents/offline';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
 import { AuthScreen } from '../screens/auth/AuthScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { ChecklistScreen } from '../screens/checklist/ChecklistScreen';
@@ -79,43 +78,39 @@ function MainTabs() {
 function MainTabNavigator() {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  const compact = useWindowDimensions().width < 360;
   return (
     <Tab.Navigator
       safeAreaInsets={{ bottom: 0 }}
       screenOptions={({ route }) => ({
         headerShown: false,
         sceneStyle: { backgroundColor: 'transparent' },
-        // Floating frosted bar, like the rest of the glass UI.
+        // A solid, compact floating nav surface with visible contrast.
         tabBarStyle: {
           position: 'absolute',
           bottom: Math.max(insets.bottom - 6, 12),
-          marginHorizontal: 16,
+          marginHorizontal: 10,
           height: 76,
           paddingTop: 8,
           paddingBottom: 12,
           paddingHorizontal: 4,
-          borderRadius: 24,
-          borderTopWidth: 0,
+          borderRadius: 20,
+          borderTopWidth: 1,
           borderWidth: 1,
           borderColor: palette.border,
           backgroundColor: palette.tabBar,
           shadowColor: palette.shadow,
-          shadowOpacity: 0.12,
+          shadowOpacity: 0.08,
           shadowRadius: 18,
           shadowOffset: { width: 0, height: 8 },
           elevation: 8,
         },
-        tabBarBackground: () => (
-          <BlurView
-            intensity={60}
-            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 24, overflow: 'hidden' }}
-            tint={palette.scheme === 'dark' ? 'dark' : 'light'}
-          />
-        ),
         tabBarLabelPosition: 'below-icon',
+        tabBarLabel: compact && route.name === 'Dashboard' ? 'Home' : compact && route.name === 'Documents' ? 'Docs' : route.name,
+        tabBarAccessibilityLabel: route.name,
         tabBarItemStyle: { paddingHorizontal: 0 },
         tabBarLabelStyle: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', marginTop: 2 },
-        tabBarActiveTintColor: palette.textPrimary,
+        tabBarActiveTintColor: palette.info,
         tabBarInactiveTintColor: palette.textMuted,
         tabBarIcon: ({ color, size }) => {
           const iconName = (() => {
