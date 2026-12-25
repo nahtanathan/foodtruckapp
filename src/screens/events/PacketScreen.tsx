@@ -3,14 +3,12 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useToast } from '../../components/ui/Toast';
-import { buildPacket, sharePacket } from '../../lib/packet';
+import { buildPacket, getEventExpiryCheck, packetDateLabel, packetDocumentStatus, packetEventLabel, packetRequirementStatus, sharePacket } from '../../lib/packet';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { colors } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { getDocumentStatus, getRequirementStatus } from '../../lib/compliance';
-import { formatDate, formatDateTime } from '../../lib/dates';
 
 /** A one-page readiness packet: what an inspector or event organizer will ask for, and whether it's on file. */
 export function PacketScreen() {
@@ -41,7 +39,7 @@ export function PacketScreen() {
       header={
         <NavHeader
           onBack={() => navigation.goBack()}
-          subtitle={event ? formatDateTime(event.startTime) : 'Inspection readiness'}
+          subtitle={event ? packetEventLabel(event) : 'Inspection readiness'}
           title={event ? `${event.name} packet` : 'Compliance packet'}
         />
       }
@@ -70,6 +68,7 @@ export function PacketScreen() {
             .join('\n')}
         </Text>
         {event ? <Text style={styles.meta}>{event.location}</Text> : null}
+        {event ? <Text style={styles.meta}>Today's status is separate from the event expiry check. Verify event-local dates and review all copies and vehicle IDs before sharing.</Text> : null}
         <Text style={styles.score}>
           {requirements.length} checklist entries • {new Set(requirements.map((req) => docFor(req.id)?.id).filter(Boolean)).size} linked documents
         </Text>
@@ -78,6 +77,7 @@ export function PacketScreen() {
       {requirements.map((requirement) => {
         const document = docFor(requirement.id);
         const truck = data.trucks.find((item) => item.id === requirement.truckId);
+        const expiryCheck = event ? getEventExpiryCheck(event, requirement, document) : null;
         return (
           <Pressable
             key={requirement.id}
@@ -89,13 +89,14 @@ export function PacketScreen() {
               <Text style={styles.meta}>
                 {truck ? `${truck.name} • ` : ''}
                 {document
-                  ? `On file: ${document.title}${document.expirationDate ? ` (expires ${formatDate(document.expirationDate)})` : ''}`
+                  ? `On file: ${document.title}${document.expirationDate ? ` (expires ${packetDateLabel(document.expirationDate)})` : ''}`
                   : 'No document on file'}
               </Text>
+              {expiryCheck ? <Text style={[styles.meta, expiryCheck.result !== 'after' && styles.eventWarning]}>{expiryCheck.label}</Text> : null}
             </View>
             <StatusBadge
-              status={document ? getDocumentStatus(document) : getRequirementStatus(requirement)}
-              label={!document && ['Valid', 'Complete'].includes(getRequirementStatus(requirement)) ? 'Marked done' : undefined}
+              status={document ? packetDocumentStatus(document) : packetRequirementStatus(requirement)}
+              label={!document && ['Valid', 'Complete'].includes(packetRequirementStatus(requirement)) ? 'Marked done' : undefined}
             />
           </Pressable>
         );
@@ -116,6 +117,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   business: { color: colors.textPrimary, fontSize: 18, fontWeight: '800' },
+  eventWarning: { color: colors.warning, fontWeight: '700' },
   meta: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
   score: { color: colors.success, fontSize: 15, fontWeight: '700', marginTop: 6 },
   row: {
