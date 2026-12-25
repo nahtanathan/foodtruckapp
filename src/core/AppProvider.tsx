@@ -199,39 +199,54 @@ export function AppProvider({ children }: PropsWithChildren) {
     [persist],
   );
 
-  // Once per session: pull the latest permit rules and fold any changes into the checklist.
-  const rulesSynced = useRef(false);
+  // Refresh the shared rule catalog when the app opens or returns to the
+  // foreground. No app-store build is required to add a researched city.
   useEffect(() => {
-    if (status !== 'ready' || isDemo || rulesSynced.current) return;
-    rulesSynced.current = true;
-    void loadRules().then((rules) => {
-      const { requirements, changes } = syncRequirements(dataRef.current, rules);
-      if (!changes.length) return;
-      const now = new Date().toISOString();
-      const describe = (change: SyncChange) =>
-        change.kind === 'added' ? `New: ${change.title}` : change.kind === 'updated' ? `Updated: ${change.title}` : `No longer needed: ${change.title}`;
-      update((current) => ({
-        ...current,
-        requirements,
-        notifications: [
-          ...changes.map((change, index) => ({
-            id: `note_${Date.now().toString(36)}${index}`,
-            businessId: current.business.id,
-            userId: current.user.id,
-            title: 'Permit rules updated',
-            body: describe(change),
-            notificationType: 'rule update' as const,
-            scheduledFor: now,
-            sentAt: now,
-            status: 'sent' as const,
-            createdAt: now,
-          })),
-          ...current.notifications,
-        ].slice(0, 100),
-      }));
-      toast(changes.length === 1 ? describe(changes[0]!) : `Permit rules updated: ${changes.length} changes in your checklist`, 'info');
+    const owner = session?.user.id;
+    if (status !== 'ready' || isDemo || !owner) return;
+    let disposed = false;
+    let running = false;
+    let lastAttempt = 0;
+    const refresh = async () => {
+      if (disposed || running || Date.now() - lastAttempt < 5 * 60_000) return;
+      running = true;
+      lastAttempt = Date.now();
+      try {
+        const rules = await loadRules();
+        if (disposed || dataRef.current.user.id !== owner) return;
+        const { requirements, changes } = syncRequirements(dataRef.current, rules);
+        if (!changes.length) return;
+        const now = new Date().toISOString();
+        const describe = (change: SyncChange) =>
+          change.kind === 'added' ? `New: ${change.title}` : change.kind === 'updated' ? `Updated: ${change.title}` : `No longer needed: ${change.title}`;
+        update((current) => ({
+          ...current,
+          requirements,
+          notifications: [
+            ...changes.map((change, index) => ({
+              id: `note_${Date.now().toString(36)}${index}`,
+              businessId: current.business.id,
+              userId: current.user.id,
+              title: 'Permit rules updated',
+              body: describe(change),
+              notificationType: 'rule update' as const,
+              scheduledFor: now,
+              sentAt: now,
+              status: 'sent' as const,
+              createdAt: now,
+            })),
+            ...current.notifications,
+          ].slice(0, 100),
+        }));
+        toast(changes.length === 1 ? describe(changes[0]!) : `Permit rules updated: ${changes.length} changes in your checklist`, 'info');
+      } finally { running = false; }
+    };
+    void refresh();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh();
     });
-  }, [isDemo, status, toast, update]);
+    return () => { disposed = true; listener.remove(); };
+  }, [isDemo, status, session?.user.id, toast, update]);
 
   const finishOnboarding = useCallback(
     async (input: Omit<OnboardingInput, 'userId' | 'email'>) => {
