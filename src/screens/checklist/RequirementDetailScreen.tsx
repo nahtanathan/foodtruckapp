@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
+import { DateField } from '../../components/forms/DateField';
 import { Disclaimer } from '../../components/ui/Disclaimer';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -9,7 +9,8 @@ import { FeedbackBox } from '../../components/forms/FeedbackBox';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { colors, tint } from '../../constants/colors';
 import { useAppState } from '../../core/AppProvider';
-import { formatDate } from '../../lib/dates';
+import { getRequirementStatus, requiresProofOrDate, statusForExpiry } from '../../lib/compliance';
+import { formatDate, parseCalendarDate } from '../../lib/dates';
 import { formatRenewalFee, parseRenewalFee } from '../../lib/permitBudget';
 
 export function RequirementDetailScreen() {
@@ -17,6 +18,8 @@ export function RequirementDetailScreen() {
   const route = useRoute<any>();
   const { data, updateRequirement } = useAppState();
   const [expiration, setExpiration] = useState('');
+  const [showProof, setShowProof] = useState(!!route.params?.confirmPossession);
+  const [dateError, setDateError] = useState('');
   const [feeInput, setFeeInput] = useState('');
 
   const requirement = data.requirements.find((item) => item.id === route.params.requirementId);
@@ -41,7 +44,7 @@ export function RequirementDetailScreen() {
   return (
     <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle={truck?.name ?? 'Business-wide requirement'} title={requirement.title} />}>
       <View style={styles.summary}>
-        <StatusBadge status={requirement.status} />
+        <StatusBadge status={getRequirementStatus(requirement)} />
         <Text style={styles.summaryText}>{requirement.description}</Text>
       </View>
       {!requirement.lastVerifiedAt && requirement.ruleKey ? (
@@ -76,19 +79,13 @@ export function RequirementDetailScreen() {
           <Text style={[styles.actionText, { color: colors.onPrimary }]}>{requirement.requiredDocumentType ? 'Scan or upload proof' : 'Upload proof'}</Text>
         </Pressable>
         <Pressable
-          onPress={() =>
-            updateRequirement(requirement.id, {
-                  status: 'Complete',
-                  lastCompletedDate: new Date().toISOString(),
-                  ...(requirement.renewalIntervalDays && !requirement.expirationDate
-                    ? {
-                        expirationDate: new Date(
-                          `${addDaysText(todayText(), requirement.renewalIntervalDays)}T12:00:00`,
-                        ).toISOString(),
-                      }
-                    : {}),
-                })
-          }
+          onPress={() => {
+            if (requiresProofOrDate(requirement)) {
+              setShowProof(true);
+              return;
+            }
+            updateRequirement(requirement.id, { status: 'Complete', lastCompletedDate: new Date().toISOString() });
+          }}
           style={styles.actionButton}
         >
           <Text style={styles.actionText}>I have this</Text>
@@ -100,6 +97,16 @@ export function RequirementDetailScreen() {
           <Text style={styles.actionText}>Schedule inspection</Text>
         </Pressable>
       </View>
+      {showProof ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Confirm the permit you have</Text>
+          <Text style={styles.emptyText}>Scan or upload your issued proof, or enter its actual expiration date below. We won't mark it complete from this button alone.</Text>
+          <Pressable accessibilityRole="button" style={[styles.actionButton, styles.primaryAction]} onPress={() => navigation.navigate('UploadDocument', { requirementId: requirement.id })}>
+            <Text style={[styles.actionText, { color: colors.onPrimary }]}>Scan or upload permit</Text>
+          </Pressable>
+          <Text style={styles.emptyText}>No photo handy? Pick the expiration date printed on your permit in the next section.</Text>
+        </View>
+      ) : null}
       <View style={styles.linkRow}>
         <Pressable accessibilityRole="button" onPress={() => updateRequirement(requirement.id, { status: 'In Progress' })}>
           <Text style={styles.linkText}>I'm working on it</Text>
@@ -116,18 +123,20 @@ export function RequirementDetailScreen() {
           onChange={setExpiration}
           value={expiration}
         />
-        <Pressable
+        {dateError ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{dateError}</Text> : null}
+        <Pressable accessibilityRole="button"
           onPress={() => {
-            const parsed = new Date(`${expiration.trim()}T12:00:00`);
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(expiration.trim()) || Number.isNaN(parsed.getTime())) {
-              Alert.alert('Check the date', 'Use the format YYYY-MM-DD, for example 2027-03-15.');
+            const parsed = parseCalendarDate(expiration);
+            if (!parsed) {
+              setDateError('Choose the actual expiration date from your permit.');
               return;
             }
-            const daysLeft = (parsed.getTime() - Date.now()) / 86400000;
             updateRequirement(requirement.id, {
-              expirationDate: parsed.toISOString(),
-              status: daysLeft < 0 ? 'Expired' : daysLeft <= 30 ? 'Expiring Soon' : 'Valid',
+              expirationDate: parsed,
+              status: statusForExpiry(parsed),
             });
+            setDateError('');
+            setShowProof(false);
             setExpiration('');
           }}
           style={styles.actionButton}

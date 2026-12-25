@@ -77,8 +77,8 @@ export function SettingsScreen() {
       <View style={styles.card}>
         {phoneRemindersSupported ? (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={styles.value}>Phone notifications</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <Text style={[styles.value, { flex: 1, minWidth: 0 }]}>Phone notifications</Text>
               <Switch
                 onValueChange={async (value) => {
                   if (value && !(await requestReminderPermission())) {
@@ -99,8 +99,8 @@ export function SettingsScreen() {
         {/* Sending stays off until both rollout gates are enabled. Existing opt-ins can always be revoked. */}
         {(EMAIL_REMINDERS_LIVE || remindersOn) ? (
           <>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={styles.value}>Email reminders</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Text style={[styles.value, { flex: 1, minWidth: 0 }]}>Email reminders</Text>
           <Switch
             onValueChange={(value) => { if (!value || EMAIL_REMINDERS_LIVE) updateBusiness({ emailRemindersEnabled: value }); }}
             thumbColor="#FFFFFF"

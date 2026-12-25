@@ -13,6 +13,8 @@ import {
   calculateComplianceScore,
   getHighestRiskTruck,
   getRequirementStatus,
+  needsExpirationDate,
+  requiresProofOrDate,
   getUpcomingItems,
 } from '../../lib/compliance';
 import { formatDate } from '../../lib/dates';
@@ -43,7 +45,7 @@ export function DashboardScreen() {
   const nextAction = queue.ordered[0];
   const upNext = queue.missing.filter((item) => item !== nextAction).slice(0, 3);
   const activeTrucks = data.trucks.filter((truck) => truck.active);
-  const nextIsUndated = !!nextAction && queue.undated.includes(nextAction);
+  const nextIsUndated = !!nextAction && needsExpirationDate(nextAction);
   const canMarkHave = !!nextAction && queue.missing.includes(nextAction) && getRequirementStatus(nextAction) !== 'Needs Review' && !nextAction.requiredDocumentType;
   const nextActionReason = nextAction
     ? overdueItems.includes(nextAction)
@@ -53,7 +55,7 @@ export function DashboardScreen() {
       : expiringSoon.includes(nextAction)
         ? (nextAction.dueDate || nextAction.expirationDate ? `Due ${formatDate(nextAction.expirationDate ?? nextAction.dueDate)}. Get it handled now.` : 'Review the renewal date and next steps.')
         : nextIsUndated
-          ? "You have this, but we don't know when it expires. Scan it and we'll remind you before it runs out."
+          ? "We don't know when this expires. Scan it or enter the actual expiration date so we can remind you."
           : nextAction.requiredDocumentType
             ? `Have it? Scan it and we'll fill in the dates. Don't have it yet? Tap Details to see who to call.`
             : canMarkHave ? "Tap I have this if it's already done, or Details to see who to contact." : "Open Details to review and update this item."
@@ -98,12 +100,12 @@ export function DashboardScreen() {
           ) : null}
           <Text style={styles.cardBody}>{nextActionReason}</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-            {nextAction.requiredDocumentType ? (
+            {requiresProofOrDate(nextAction) ? (
               <Pressable
-                onPress={() => navigation.navigate('UploadDocument', { requirementId: nextAction.id })}
+                onPress={() => navigation.navigate('RequirementDetail', { requirementId: nextAction.id, confirmPossession: true })}
                 style={styles.ctaPrimary}
               >
-                <Text style={styles.ctaPrimaryText}>{nextIsUndated ? 'Scan it' : 'Upload proof'}</Text>
+                <Text style={styles.ctaPrimaryText}>{nextIsUndated ? 'Add date or scan' : 'I have this'}</Text>
               </Pressable>
             ) : canMarkHave ? (
               <Pressable

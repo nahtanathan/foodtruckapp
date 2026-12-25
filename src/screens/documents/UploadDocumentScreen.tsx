@@ -1,7 +1,7 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DateField, addDaysText, todayText } from '../../components/forms/DateField';
+import { DateField, addDaysText } from '../../components/forms/DateField';
 import { FilterChip } from '../../components/ui/FilterChip';
 import { NavHeader } from '../../components/ui/NavHeader';
 import { Screen } from '../../components/ui/Screen';
@@ -12,6 +12,7 @@ import { PickedFile, pickFile, takePhoto, uploadFile } from '../../lib/documents
 import { canReadDocuments, canScanWithCamera, readDocumentText, readScannedPages, scanWithCamera } from '../../lib/scan';
 import { parseScan } from '../../lib/scan/parse';
 import { needsCopy, sortByPriority } from '../../lib/compliance';
+import { parseCalendarDate } from '../../lib/dates';
 import { newId } from '../../lib/workspace/createWorkspace';
 import { DocumentType } from '../../types/models';
 
@@ -20,9 +21,7 @@ const pickableTypes = documentTypes.filter((type) => type !== 'PDF' && type !== 
 function parseDate(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
-  const date = new Date(`${trimmed}T12:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return parseCalendarDate(trimmed);
 }
 
 export function UploadDocumentScreen() {
@@ -47,14 +46,14 @@ export function UploadDocumentScreen() {
     replacing?.truckId ?? requirement?.truckId ?? (selectedTruckId !== 'all' ? selectedTruckId : undefined),
   );
   const renewalDays = requirement?.renewalIntervalDays;
-  const [issueDate, setIssueDate] = useState(todayText());
+  const [issueDate, setIssueDate] = useState('');
   const [expirationTouched, setExpirationTouched] = useState(false);
   const [expirationInput, setExpirationInput] = useState('');
   const autoExpiration = useMemo(
     () => (renewalDays && issueDate ? addDaysText(issueDate, renewalDays) : ''),
     [issueDate, renewalDays],
   );
-  const expirationDate = expirationTouched ? expirationInput : autoExpiration;
+  const expirationDate = expirationInput;
   const setExpirationDate = (value: string) => {
     setExpirationTouched(true);
     setExpirationInput(value);
@@ -75,6 +74,7 @@ export function UploadDocumentScreen() {
   const [file, setFile] = useState<PickedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedTitle, setSavedTitle] = useState<string | null>(null);
+  const [savedNeedsDate, setSavedNeedsDate] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const applyScan = (rows: string[] | null) => {
@@ -231,6 +231,8 @@ export function UploadDocumentScreen() {
         notes: notes.trim(),
         createdAt: new Date().toISOString(),
       });
+      const linked = data.requirements.find(item => item.id === (requirement?.id ?? replacing?.requirementId ?? linkedRequirementId));
+      setSavedNeedsDate(linked?.renewalIntervalDays && !expiration && !applicationForm ? linked.id : null);
       setSavedTitle(title.trim());
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'Upload failed. Try again.');
@@ -259,14 +261,16 @@ export function UploadDocumentScreen() {
       <Screen header={<NavHeader onBack={() => navigation.goBack()} subtitle="Saved" title="Upload Document" />}>
         <View style={[styles.scanCard, { borderColor: colors.success, flexDirection: 'column', alignItems: 'flex-start' }]}>
           <Text style={[styles.pickTitle, { textAlign: 'left' }]}>Saved {savedTitle}</Text>
+          {savedNeedsDate ? <Text style={styles.scanText}>Proof saved. Expiration is still needed; this item stays on your checklist.</Text> : null}
           <Text style={styles.scanText}>
             {next
               ? switchingTruck
                 ? `That's everything for ${data.trucks.find((truck) => truck.id === truckId)?.name ?? 'this truck'}. Next up is ${nextTruck?.name}: ${next.title}.`
                 : `Next most important${nextTruck && data.trucks.filter((truck) => truck.active).length > 1 ? ` for ${nextTruck.name}` : ''}: ${next.title}. Scan it now while you have your paperwork out?`
-              : "That's everything on your list. Nice work."}
+              : savedNeedsDate ? "Enter the expiration date when you have it." : "That's everything on your list. Nice work."}
           </Text>
         </View>
+        {savedNeedsDate ? <Pressable accessibilityRole="button" onPress={() => navigation.replace('RequirementDetail', {requirementId:savedNeedsDate, confirmPossession:true})} style={styles.saveButton}><Text style={styles.saveText}>Enter expiration date</Text></Pressable> : null}
         {next ? (
           <Pressable
             accessibilityRole="button"
@@ -365,7 +369,7 @@ export function UploadDocumentScreen() {
           fromScan.expiration
             ? 'From the document. We use it for reminders, so check it matches.'
             : !expirationTouched && autoExpiration
-            ? `Filled in from the usual ${renewalDays === 182 ? '6-month' : '1-year'} cycle. Change it if your document says otherwise.`
+            ? `Typical renewal estimate: ${autoExpiration}. Confirm the real date printed on your permit before entering it.`
             : 'The date printed on the document. We use it for reminders.'
         }
         label="Expiration date"

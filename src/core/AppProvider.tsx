@@ -2,7 +2,7 @@ import { Session } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 import { PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mockData } from '../data/mockData';
-import { calculateComplianceScore } from '../lib/compliance';
+import { calculateComplianceScore, possessionPatch, statusForExpiry } from '../lib/compliance';
 import { useToast } from '../components/ui/Toast';
 import { deleteAllFiles } from '../lib/documents/storage';
 import { clearOfflineCopies } from '../lib/documents/offline';
@@ -345,12 +345,12 @@ export function AppProvider({ children }: PropsWithChildren) {
     (requirementIds: string[]) => {
       if (!requirementIds.length) return;
       const now = new Date().toISOString();
-      toast(requirementIds.length === 1 ? 'Marked as done' : `${requirementIds.length} items marked as done`);
+      toast('Saved what you have. Items needing proof or dates stay on your checklist.');
       update((current) => ({
         ...current,
         requirements: current.requirements.map((requirement) =>
           requirementIds.includes(requirement.id)
-            ? { ...requirement, status: 'Complete', lastCompletedDate: now, updatedAt: now }
+            ? { ...requirement, ...possessionPatch(requirement, now), updatedAt: now }
             : requirement,
         ),
       }));
@@ -378,14 +378,12 @@ export function AppProvider({ children }: PropsWithChildren) {
         const requirements = document.requirementId
           ? current.requirements.map((requirement) => {
               if (requirement.id !== document.requirementId) return requirement;
-              const expiration = document.expirationDate ?? requirement.expirationDate;
-              const daysLeft = expiration ? (new Date(expiration).getTime() - Date.now()) / 86400000 : null;
+              const expiration = document.expirationDate;
               return {
                 ...requirement,
                 expirationDate: expiration,
-                lastCompletedDate: document.issueDate ?? new Date().toISOString(),
-                status:
-                  daysLeft === null ? 'Complete' : daysLeft < 0 ? 'Expired' : daysLeft <= 30 ? 'Expiring Soon' : 'Valid',
+                lastCompletedDate: document.issueDate ?? requirement.lastCompletedDate,
+                status: statusForExpiry(expiration, !!requirement.renewalIntervalDays),
                 updatedAt: new Date().toISOString(),
               } as Requirement;
             })

@@ -3,7 +3,7 @@ export type RootStackParamList = {
   QuickStart: { truckId?: string } | undefined;
   FirstTruck: undefined;
   MainTabs: undefined;
-  RequirementDetail: { requirementId: string };
+  RequirementDetail: { requirementId: string; confirmPossession?: boolean };
   DocumentDetail: { documentId: string };
   UploadDocument: { requirementId?: string; replaceDocumentId?: string } | undefined;
   AppointmentDetail: { appointmentId: string };

@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { chromium } from '@playwright/test';
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+try {
+ for(const width of [320,390]){
+  const page=await browser.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:4173/');
+  const visible=(s)=>page.getByText(s,{exact:true}).filter({visible:true}).last();
+  const tap=async(s)=>{const target=visible(s); await target.evaluate(el=>el.scrollIntoView({block:'center'}));await target.click()};
+  await tap('Continue to Dashboard with sample data');
+  await tap('Details');
+  await tap('I have this');
+  await visible('Confirm the permit you have').waitFor();
+  assert.equal(await page.getByText('Marked complete',{exact:true}).count(),0);
+  await tap('Save expiration date');
+  await visible('Choose the actual expiration date from your permit.').waitFor();
+  const d=new Date();d.setDate(d.getDate()+180);
+  const expiry=d.toISOString().slice(0,10);
+  await page.locator('input[type=date]').filter({visible:true}).last().fill(expiry);
+  await tap('Save expiration date');
+  await visible('Expiration date saved').waitFor();
+  assert.equal(await visible('Confirm the permit you have').count(),0);
+  assert.equal(errors.length,0,errors.join('\n'));
+  await page.close();
+ }
+ const uploadPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const tapUpload=async(s)=>{const target=uploadPage.getByText(s,{exact:true}).filter({visible:true}).last();await target.evaluate(el=>el.scrollIntoView({block:'center'}));await target.click()};
+ await uploadPage.goto('http://127.0.0.1:4173/');
+ await uploadPage.getByLabel('Your name',{exact:true}).fill('Test Operator');
+ await uploadPage.getByLabel('Business name',{exact:true}).fill('Test Food Truck');
+ await tapUpload('Jefferson County, AL');
+ await tapUpload('Hoover, AL');
+ await tapUpload('Build my checklist');
+ await uploadPage.getByLabel('Name (what you call it)',{exact:true}).fill('Test Truck');
+ await tapUpload('Save truck');
+ await tapUpload('Jefferson County mobile food permit');
+ await uploadPage.getByText('Add proof or expiration date next',{exact:true}).waitFor();
+ await uploadPage.getByText(/^Done, I have 1 of /).filter({visible:true}).last().click();
+ await tapUpload('Checklist');
+ await tapUpload('Jefferson County mobile food permit');
+ await tapUpload('I have this');
+ await tapUpload('Scan or upload permit');
+ assert.equal(await uploadPage.getByLabel('Issue date',{exact:true}).inputValue(),'');
+ assert.equal(await uploadPage.getByLabel('Expiration date',{exact:true}).inputValue(),'');
+ const chooser=uploadPage.waitForEvent('filechooser');
+ await tapUpload('Choose a PDF or photo');
+ await (await chooser).setFiles('e2e/fixtures/sample-permit.pdf');
+ await tapUpload('Upload');
+ await uploadPage.getByText('Proof saved. Expiration is still needed; this item stays on your checklist.',{exact:true}).waitFor();
+ await tapUpload('Enter expiration date');
+ await uploadPage.getByText('Confirm the permit you have',{exact:true}).filter({visible:true}).waitFor();
+ await uploadPage.close();
+ console.log('Actual app possession flow: no false completion, empty date blocked, explicit date saved at 320px and 390px; onboarding and undated proof remain incomplete.');
+}finally{await browser.close()}

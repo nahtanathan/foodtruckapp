@@ -14,6 +14,7 @@ export type ComplianceBreakdown = {
 
 export function getRequirementStatus(requirement: Requirement): RequirementStatus {
   if (requirement.status === 'Not Applicable') return 'Not Applicable';
+  if (needsExpirationDate(requirement)) return 'Needs Review';
   if (requirement.status === 'Complete' && requirement.expirationDate) {
     const daysUntilExpiration = getDaysUntilExpiration(requirement.expirationDate);
     if (daysUntilExpiration !== null && daysUntilExpiration < 0) return 'Expired';
@@ -162,7 +163,7 @@ export function buildDashboardQueue(requirements: Requirement[]) {
   const urgentIds = new Set(urgent.map((r) => r.id));
   const dueSoon = sortByPriority(requirements.filter((r) => !urgentIds.has(r.id) && getRequirementStatus(r) !== 'Not Applicable' && (getRequirementStatus(r) === 'Expiring Soon' || (!isDone(r) && getUpcomingItems([r], 30).length > 0))));
   const dueIds = new Set(dueSoon.map((r) => r.id));
-  const missing = sortByPriority(requirements.filter((r) => !urgentIds.has(r.id) && !dueIds.has(r.id) && ['Missing', 'Unknown', 'Appointment Needed', 'Needs Review'].includes(getRequirementStatus(r))));
+  const missing = sortByPriority(requirements.filter((r) => !urgentIds.has(r.id) && !dueIds.has(r.id) && !needsExpirationDate(r) && ['Missing', 'Unknown', 'Appointment Needed', 'Needs Review'].includes(getRequirementStatus(r))));
   const missingIds = new Set(missing.map((r) => r.id));
   const undated = sortByPriority(requirements.filter((r) => !urgentIds.has(r.id) && !dueIds.has(r.id) && !missingIds.has(r.id) && needsExpirationDate(r)));
   const ordered = [...urgent, ...dueSoon, ...missing, ...undated];
@@ -240,14 +241,30 @@ export function isDone(requirement: Requirement) {
   return status === 'Valid' || status === 'Complete' || status === 'Not Applicable';
 }
 
-/** Marked as "have it" but with no expiration date, so we can't remind anyone before it runs out. */
+export function requiresProofOrDate(requirement: Requirement) {
+  return !!requirement.requiredDocumentType || !!requirement.renewalIntervalDays;
+}
+
+/** Possession alone is not completion when dated evidence is required. */
+export function possessionPatch(requirement: Requirement, now = new Date().toISOString()): Partial<Requirement> {
+  if (requiresProofOrDate(requirement)) {
+    // Keep an already dated, valid item intact. Never replace a renewal date with a guess.
+    if (requirement.expirationDate && isDone(requirement)) return {};
+    return { status: 'Needs Review' };
+  }
+  return { status: 'Complete', lastCompletedDate: now };
+}
+
+/** A recurring item reported complete but lacking a real expiration needs review. */
 export function needsExpirationDate(requirement: Requirement) {
-  return (
-    (requirement.status === 'Complete' || requirement.status === 'Valid') &&
-    !!requirement.requiredDocumentType &&
-    !!requirement.renewalIntervalDays &&
-    !requirement.expirationDate
-  );
+  return ['Complete', 'Valid', 'Needs Review'].includes(requirement.status) &&
+    !!requirement.renewalIntervalDays && !requirement.expirationDate;
+}
+
+export function statusForExpiry(expirationDate?: string, recurring = false): RequirementStatus {
+  if (!expirationDate) return recurring ? 'Needs Review' : 'Complete';
+  const days = getDaysUntilExpiration(expirationDate);
+  return days === null || !Number.isFinite(days) ? 'Needs Review' : days < 0 ? 'Expired' : days <= 30 ? 'Expiring Soon' : 'Valid';
 }
 
 /** Needs a document on file: not done yet, or marked done without a copy saved against it. */
